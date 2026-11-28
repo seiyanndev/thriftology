@@ -29,15 +29,29 @@ const sampleResult: typeof emptyForm = {
   askingPrice: "4850",
 };
 
-function readAsDataUrl(file: File) {
+const MAX_PHOTO_EDGE = 900;
+
+/** Decodes a photo and re-encodes it as a small JPEG data URL so it fits in browser storage. */
+function toCompressedDataUrl(file: File) {
   return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") resolve(reader.result);
-      else reject(new Error("Could not read the selected photo."));
+    const url = URL.createObjectURL(file);
+    const image = new window.Image();
+    image.onload = () => {
+      URL.revokeObjectURL(url);
+      const scale = Math.min(1, MAX_PHOTO_EDGE / Math.max(image.naturalWidth, image.naturalHeight));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(image.naturalWidth * scale);
+      canvas.height = Math.round(image.naturalHeight * scale);
+      const context = canvas.getContext("2d");
+      if (!context) return reject(new Error("Could not process the selected photo."));
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      resolve(canvas.toDataURL("image/jpeg", 0.8));
     };
-    reader.onerror = () => reject(new Error("Could not read the selected photo."));
-    reader.readAsDataURL(file);
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("Could not read the selected photo."));
+    };
+    image.src = url;
   });
 }
 
@@ -70,7 +84,7 @@ export function ScanModal({
       return;
     }
     setError("");
-    Promise.all(files.map(readAsDataUrl))
+    Promise.all(files.map(toCompressedDataUrl))
       .then(setPhotos)
       .catch(() => setError("One of those photos could not be opened. Please try another image."));
   };
@@ -141,7 +155,7 @@ export function ScanModal({
               <button className="text-button demo-link" onClick={showSampleResult}><Sparkles size={15} /> Try a sample result</button>
               <button className="primary-button" onClick={reviewPhotos} disabled={photos.length === 0}>Add details <ArrowRight size={15} /></button>
             </div>
-            <div className="modal-footnote"><Sparkles size={14} /> AI identification is not connected in this preview. Photo details stay in this browser session.</div>
+            <div className="modal-footnote"><Sparkles size={14} /> AI identification is not connected in this preview. Photos are resized and kept in this browser only.</div>
           </>
         ) : (
           <form onSubmit={submit}>
@@ -163,7 +177,7 @@ export function ScanModal({
               <button type="button" className="secondary-button" onClick={() => setStep("capture")}>Back</button>
               <button type="submit" className="primary-button"><Check size={16} /> Save to inventory</button>
             </div>
-            <div className="modal-footnote"><Bookmark size={14} /> Details are saved in this preview only, not to an account.</div>
+            <div className="modal-footnote"><Bookmark size={14} /> Saved in this browser only, not to an account.</div>
           </form>
         )}
       </section>

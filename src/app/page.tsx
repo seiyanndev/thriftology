@@ -8,11 +8,12 @@ import { Header } from "@/components/Header";
 import { InventoryPage } from "@/components/InventoryPage";
 import { ScanModal } from "@/components/ScanModal";
 import { Sidebar } from "@/components/Sidebar";
+import { resetInventory, updateInventory, useInventory } from "@/lib/inventory-store";
 import { initialInventory } from "@/lib/sample-data";
 import type { NavKey, NewInventoryItem } from "@/lib/types";
 
 export default function Home() {
-  const [inventory, setInventory] = useState(initialInventory);
+  const inventory = useInventory();
   const [activeNav, setActiveNav] = useState<NavKey>("dashboard");
   const [search, setSearch] = useState("");
   const [scanOpen, setScanOpen] = useState(false);
@@ -21,12 +22,22 @@ export default function Home() {
 
   const openScan = () => setScanOpen(true);
 
+  const showToast = (message: string) => {
+    setToast(message);
+    window.setTimeout(() => setToast(""), 3200);
+  };
+
   const saveItem = (item: NewInventoryItem) => {
-    setInventory((current) => [{ ...item, id: Date.now(), daysAgo: 0, status: "Draft" }, ...current]);
+    const saved = updateInventory((current) => [{ ...item, id: Date.now(), daysAgo: 0, status: "Draft" }, ...current]);
     setScanOpen(false);
     setActiveNav("inventory");
-    setToast("Saved to your inventory");
-    window.setTimeout(() => setToast(""), 3200);
+    showToast(saved ? "Saved to your inventory" : "Added, but this browser couldn't store it, so it will be gone after a reload");
+  };
+
+  const resetToSample = () => {
+    if (!window.confirm("Remove the items you added and restore the sample inventory?")) return;
+    resetInventory();
+    showToast("Inventory reset to sample data");
   };
 
   return (
@@ -44,7 +55,12 @@ export default function Home() {
           {activeNav === "dashboard" ? (
             <Dashboard inventory={inventory} onScan={openScan} onNavigate={setActiveNav} />
           ) : activeNav === "inventory" ? (
-            <InventoryPage inventory={inventory} search={search} onScan={openScan} />
+            <InventoryPage
+              inventory={inventory}
+              search={search}
+              onScan={openScan}
+              onReset={inventory !== initialInventory ? resetToSample : undefined}
+            />
           ) : (
             <ComingSoon page={activeNav} onScan={openScan} />
           )}

@@ -1127,6 +1127,12 @@ p {
   color: #719376;
 }
 
+.footer-reset {
+  margin-left: 10px;
+  padding: 0;
+  font-size: inherit;
+}
+
 .title-count {
   display: inline-block;
   padding: 5px 8px;

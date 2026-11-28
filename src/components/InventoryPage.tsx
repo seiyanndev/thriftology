@@ -11,10 +11,13 @@ export function InventoryPage({
   inventory,
   search,
   onScan,
+  onReset,
 }: {
   inventory: InventoryItem[];
   search: string;
   onScan: () => void;
+  /** Shown only when the inventory differs from the sample data. */
+  onReset?: () => void;
 }) {
   const [category, setCategory] = useState("All items");
   const query = search.toLowerCase();
@@ -53,7 +56,10 @@ export function InventoryPage({
       ) : (
         <div className="empty-state"><Search size={23} /><strong>No finds match that search.</strong><span>Try another brand, color, or style.</span></div>
       )}
-      <PageFooter>{filtered.length} of {inventory.length} items</PageFooter>
+      <PageFooter>
+        {filtered.length} of {inventory.length} items
+        {onReset && <button className="text-button footer-reset" onClick={onReset}>Reset to sample data</button>}
+      </PageFooter>
     </>
   );
 }
