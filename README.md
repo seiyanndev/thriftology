@@ -1,36 +1,34 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Thriftology
 
-## Getting Started
+**Know what it's worth before you buy it.**
 
-First, run the development server:
+Thriftology is a camera-first workspace for thrift resellers. This first milestone is a responsive Next.js web preview with a dashboard, searchable inventory, and an item-capture flow.
+
+## Run locally
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## What's in this preview
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- Reseller dashboard with sample sales, inventory, and sourcing insight cards.
+- Searchable inventory with category filters and estimated profit per item.
+- Mobile-friendly scan dialog with camera/photo upload, editable item details, and a sample-result path.
+- Save-to-inventory flow for trying the interaction end to end.
 
-## Learn More
+## Preview limitations
 
-To learn more about Next.js, take a look at the following resources:
+Dashboard figures and the sample identification are illustrative. No vision model, OCR, marketplace pricing, authentication, API, or database is connected. Inventory changes and uploaded photos are kept in client-side memory and are lost when the page reloads; this is not yet a production data store.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+The next integration milestone is a Laravel REST API backed by Supabase Auth, Postgres, and Storage, followed by asynchronous image/OCR identification and source-linked marketplace pricing.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Validation
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+npm run lint
+npm run build
+```
