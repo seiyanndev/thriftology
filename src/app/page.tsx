@@ -78,7 +78,16 @@ export default function Home() {
         onClose={() => setMobileOpen(false)}
       />
       <div className="main-shell">
-        <Header onScan={openScan} onMenu={() => setMobileOpen(true)} search={search} setSearch={setSearch} />
+        <Header
+          onScan={openScan}
+          onMenu={() => setMobileOpen(true)}
+          search={search}
+          setSearch={(value) => {
+            setSearch(value);
+            // Search only filters the inventory page, so take the user there as they type.
+            if (value && activeNav !== "inventory") setActiveNav("inventory");
+          }}
+        />
         <main className="page-content">
           {activeNav === "dashboard" ? (
             <Dashboard inventory={inventory} onScan={openScan} onNavigate={setActiveNav} itemActions={itemActions} />

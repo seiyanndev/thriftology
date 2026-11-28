@@ -1,8 +1,9 @@
 "use client";
 
 import { Archive, Check, MoreHorizontal, Pencil, Tag, Trash2, type LucideIcon } from "lucide-react";
-import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef } from "react";
 import { peso } from "@/lib/format";
+import { usePopover } from "@/lib/use-popover";
 import type { InventoryItem, InventoryStatus, ItemActions } from "@/lib/types";
 import { ProductImage } from "./ProductImage";
 import { StatusPill } from "./StatusPill";
@@ -14,29 +15,11 @@ const statusOptions: { status: InventoryStatus; label: string; icon: LucideIcon 
 ];
 
 function ItemMenu({ item, actions }: { item: InventoryItem; actions: ItemActions }) {
-  const [open, setOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
+  const { open, setOpen, rootRef, triggerRef } = usePopover();
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!open) return;
-    menuRef.current?.querySelector<HTMLButtonElement>("[role=menuitem]")?.focus();
-    const onPointerDown = (event: PointerEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setOpen(false);
-        buttonRef.current?.focus();
-      }
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
+    if (open) menuRef.current?.querySelector<HTMLButtonElement>("[role=menuitem]")?.focus();
   }, [open]);
 
   const run = (action: () => void) => {
@@ -57,7 +40,7 @@ function ItemMenu({ item, actions }: { item: InventoryItem; actions: ItemActions
   return (
     <div ref={rootRef}>
       <button
-        ref={buttonRef}
+        ref={triggerRef}
         className="product-more"
         aria-label={`More options for ${item.name}`}
         aria-haspopup="menu"

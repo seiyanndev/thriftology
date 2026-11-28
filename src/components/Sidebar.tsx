@@ -4,11 +4,9 @@ import {
   ArrowRight,
   BarChart3,
   Boxes,
-  ChevronDown,
   CircleHelp,
   Heart,
   LayoutDashboard,
-  MoreHorizontal,
   Shirt,
   Sparkles,
   X,
@@ -51,14 +49,13 @@ export function Sidebar({
           </button>
         </div>
 
-        <button className="workspace-switcher">
+        <div className="workspace-switcher">
           <div className="workspace-avatar">S</div>
           <span className="workspace-copy">
             <strong>Second Story</strong>
             <small>Personal workspace</small>
           </span>
-          <ChevronDown size={16} className="muted-icon" />
-        </button>
+        </div>
 
         <span className="nav-section-label">Workspace</span>
         <nav className="side-nav" aria-label="Main navigation">
@@ -91,14 +88,13 @@ export function Sidebar({
           <button className="nav-link" onClick={() => onNavigate("help")}>
             <CircleHelp size={18} strokeWidth={1.8} /><span>Help & support</span>
           </button>
-          <button className="profile-button">
+          <div className="profile-button">
             <div className="profile-photo">AM</div>
             <span className="workspace-copy">
               <strong>Alex Morgan</strong>
               <small>Pro seller</small>
             </span>
-            <MoreHorizontal size={19} className="muted-icon" />
-          </button>
+          </div>
         </div>
       </aside>
     </>

@@ -5,7 +5,6 @@ import {
   ArrowRight,
   ArrowUpRight,
   Camera,
-  ChevronDown,
   Clock3,
   Heart,
   MapPin,
@@ -77,7 +76,7 @@ export function Dashboard({
               <span className="section-kicker">YOUR MOMENTUM</span>
               <h2>Sales overview</h2>
             </div>
-            <button className="select-button">This week <ChevronDown size={14} /></button>
+            <span className="range-label">This week</span>
           </div>
           <div className="sales-total-row">
             <strong>₱12,840</strong>
@@ -151,7 +150,7 @@ export function Dashboard({
         <article className="panel quick-stats">
           <div className="panel-heading">
             <div><span className="section-kicker">THE LITTLE WINS</span><h2>At a glance</h2></div>
-            <button className="icon-button subtle-icon-button" aria-label="More stats"><MoreHorizontal size={19} /></button>
+            <button className="icon-button subtle-icon-button" aria-label="Open insights" title="Open insights" onClick={() => onNavigate("insights")}><MoreHorizontal size={19} /></button>
           </div>
           <div className="quick-stat-row"><span><Clock3 size={15} /> Average time to sell</span><strong>12 days <small className="stat-good"><ArrowDownRight size={13} /> 3 days</small></strong></div>
           <div className="quick-stat-row"><span><Heart size={15} /> Most-loved category</span><strong>Outerwear <small>8 items</small></strong></div>
