@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { peso } from "@/lib/format";
 import { chartDays, placeholderImage } from "@/lib/sample-data";
-import type { InventoryItem, NavKey } from "@/lib/types";
+import type { InventoryItem, ItemActions, NavKey } from "@/lib/types";
 import { InventoryCard } from "./InventoryCard";
 import { MetricCard } from "./MetricCard";
 import { PageFooter } from "./PageFooter";
@@ -32,12 +32,16 @@ export function Dashboard({
   inventory,
   onScan,
   onNavigate,
+  itemActions,
 }: {
   inventory: InventoryItem[];
   onScan: () => void;
   onNavigate: (key: NavKey) => void;
+  itemActions: ItemActions;
 }) {
-  const inventoryValue = inventory.reduce((total, item) => total + item.askingPrice, 0);
+  // Sold items are no longer stock, so they don't count toward value or item count.
+  const inStock = inventory.filter((item) => item.status !== "Sold");
+  const inventoryValue = inStock.reduce((total, item) => total + item.askingPrice, 0);
   const averageMargin = inventory.length
     ? inventory.reduce(
         (total, item) =>
@@ -61,7 +65,7 @@ export function Dashboard({
 
       <section className="metrics-grid" aria-label="Business overview">
         <MetricCard label="Inventory value" value={peso(inventoryValue)} change="+12.8%" changeLabel="vs last month" icon={Wallet} tone="tone-green" />
-        <MetricCard label="Items in stock" value={String(inventory.length)} change="+4" changeLabel="this month" icon={Shirt} tone="tone-blue" />
+        <MetricCard label="Items in stock" value={String(inStock.length)} change="+4" changeLabel="this month" icon={Shirt} tone="tone-blue" />
         <MetricCard label="Average margin" value={`${(averageMargin * 100).toFixed(1)}%`} change="+5.2%" changeLabel="vs last month" icon={TrendingUp} tone="tone-peach" />
         <MetricCard label="Sales this month" value="₱32,480" change="+18.4%" changeLabel="vs last month" icon={Tag} tone="tone-lilac" />
       </section>
@@ -130,7 +134,7 @@ export function Dashboard({
           <button className="text-button" onClick={() => onNavigate("inventory")}>View all inventory <ArrowRight size={15} /></button>
         </div>
         <div className="product-grid">
-          {inventory.slice(0, 4).map((item) => <InventoryCard key={item.id} item={item} />)}
+          {inventory.slice(0, 4).map((item) => <InventoryCard key={item.id} item={item} actions={itemActions} />)}
         </div>
       </section>
 

@@ -17,4 +17,11 @@ export type InventoryItem = {
 /** Fields the user supplies when adding a find; id, age, and status are assigned on save. */
 export type NewInventoryItem = Omit<InventoryItem, "id" | "daysAgo" | "status">;
 
+/** Per-item actions offered from an inventory card's "more" menu. */
+export type ItemActions = {
+  onEdit: (item: InventoryItem) => void;
+  onSetStatus: (item: InventoryItem, status: InventoryStatus) => void;
+  onDelete: (item: InventoryItem) => void;
+};
+
 export type NavKey = "dashboard" | "inventory" | "insights" | "wishlist" | "help";

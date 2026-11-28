@@ -4,7 +4,7 @@ import { ArrowRight, Bookmark, Camera, Check, ScanLine, Sparkles, Upload, X } fr
 import Image from "next/image";
 import { type ChangeEvent, type FormEvent, useState } from "react";
 import { itemCategories, placeholderImage } from "@/lib/sample-data";
-import type { NewInventoryItem } from "@/lib/types";
+import type { InventoryItem, NewInventoryItem } from "@/lib/types";
 
 const MAX_PHOTOS = 4;
 const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
@@ -55,17 +55,33 @@ function toCompressedDataUrl(file: File) {
   });
 }
 
+function formFromItem(item: InventoryItem): typeof emptyForm {
+  return {
+    brand: item.brand,
+    name: item.name,
+    category: item.category,
+    color: item.color === "Not set" ? "" : item.color,
+    size: item.size === "—" ? "" : item.size,
+    boughtPrice: String(item.boughtPrice),
+    askingPrice: String(item.askingPrice),
+  };
+}
+
 export function ScanModal({
   onClose,
   onSave,
+  editing,
 }: {
   onClose: () => void;
   onSave: (item: NewInventoryItem) => void;
+  /** When set, the dialog opens straight on the details form to edit this item. */
+  editing?: InventoryItem;
 }) {
   const [photos, setPhotos] = useState<string[]>([]);
-  const [step, setStep] = useState<"capture" | "details">("capture");
+  const [step, setStep] = useState<"capture" | "details">(editing ? "details" : "capture");
   const [demoResult, setDemoResult] = useState(false);
-  const [form, setForm] = useState(emptyForm);
+  const [form, setForm] = useState(editing ? formFromItem(editing) : emptyForm);
+  const categoryOptions = editing && !itemCategories.includes(editing.category) ? [...itemCategories, editing.category] : itemCategories;
   const [error, setError] = useState("");
 
   const updateField = (field: keyof typeof emptyForm) => (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
@@ -117,7 +133,7 @@ export function ScanModal({
       size: form.size.trim() || "—",
       boughtPrice,
       askingPrice,
-      image: photos[0] ?? placeholderImage,
+      image: photos[0] ?? editing?.image ?? placeholderImage,
     });
   };
 
@@ -128,7 +144,7 @@ export function ScanModal({
       <section className="scan-modal" role="dialog" aria-modal="true" aria-labelledby="scan-title">
         <div className="modal-header">
           <div className="modal-title-mark"><ScanLine size={19} /></div>
-          <div><span className="section-kicker">A NEW FIND</span><h2 id="scan-title">{step === "capture" ? "Scan an item" : "Add item details"}</h2></div>
+          <div><span className="section-kicker">{editing ? "UPDATE A FIND" : "A NEW FIND"}</span><h2 id="scan-title">{editing ? "Edit item" : step === "capture" ? "Scan an item" : "Add item details"}</h2></div>
           <button className="icon-button modal-close" onClick={onClose} aria-label="Close scan dialog"><X size={19} /></button>
         </div>
         {step === "capture" ? (
@@ -159,14 +175,16 @@ export function ScanModal({
           </>
         ) : (
           <form onSubmit={submit}>
-            <div className="recognition-note">
-              {demoResult ? <Sparkles size={16} /> : <Camera size={16} />}
-              <span>{demoResult ? "Sample result · edit any field before saving." : "Photos added · AI identification isn’t connected yet. Enter what you know."}</span>
-            </div>
+            {!editing && (
+              <div className="recognition-note">
+                {demoResult ? <Sparkles size={16} /> : <Camera size={16} />}
+                <span>{demoResult ? "Sample result · edit any field before saving." : "Photos added · AI identification isn’t connected yet. Enter what you know."}</span>
+              </div>
+            )}
             <div className="form-grid">
               <label>Brand<input required value={form.brand} onChange={updateField("brand")} placeholder="e.g. Patagonia" /></label>
               <label>Item name<input required value={form.name} onChange={updateField("name")} placeholder="e.g. Retro fleece jacket" /></label>
-              <label>Category<select value={form.category} onChange={updateField("category")}>{itemCategories.map((name) => <option key={name}>{name}</option>)}</select></label>
+              <label>Category<select value={form.category} onChange={updateField("category")}>{categoryOptions.map((name) => <option key={name}>{name}</option>)}</select></label>
               <label>Color<input value={form.color} onChange={updateField("color")} placeholder="e.g. Navy blue" /></label>
               <label>Size<input value={form.size} onChange={updateField("size")} placeholder="e.g. M" /></label>
               <label>Purchase price <span>(₱)</span><input required type="number" min="0" step="1" value={form.boughtPrice} onChange={updateField("boughtPrice")} placeholder="0" /></label>
@@ -174,8 +192,12 @@ export function ScanModal({
             </div>
             {error && <p className="form-error">{error}</p>}
             <div className="modal-actions">
-              <button type="button" className="secondary-button" onClick={() => setStep("capture")}>Back</button>
-              <button type="submit" className="primary-button"><Check size={16} /> Save to inventory</button>
+              {editing ? (
+                <button type="button" className="secondary-button" onClick={onClose}>Cancel</button>
+              ) : (
+                <button type="button" className="secondary-button" onClick={() => setStep("capture")}>Back</button>
+              )}
+              <button type="submit" className="primary-button"><Check size={16} /> {editing ? "Save changes" : "Save to inventory"}</button>
             </div>
             <div className="modal-footnote"><Bookmark size={14} /> Saved in this browser only, not to an account.</div>
           </form>

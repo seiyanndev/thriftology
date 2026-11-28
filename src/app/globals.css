@@ -864,6 +864,7 @@ p {
 }
 
 .product-card {
+  position: relative;
   min-width: 0;
   overflow: hidden;
   border: 1px solid #e9ece8;
@@ -935,6 +936,58 @@ p {
 
 .product-info {
   padding: 11px 11px 12px;
+}
+
+/* Anchored to the card (not the 140px photo, which clips) so the menu has room to open. */
+.item-menu {
+  position: absolute;
+  z-index: 5;
+  top: 38px;
+  right: 7px;
+  display: grid;
+  min-width: 132px;
+  padding: 4px;
+  border: 1px solid #e3e7e2;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 10px 24px #1d332022;
+}
+
+.item-menu button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 5px;
+  color: #3b453b;
+  background: transparent;
+  font-size: 10px;
+  font-weight: 550;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.item-menu button:hover,
+.item-menu button:focus-visible {
+  outline: none;
+  background: #f1f4ef;
+}
+
+.item-menu-divider {
+  height: 1px;
+  margin: 3px 4px;
+  background: #edf0ec;
+}
+
+.item-menu .item-menu-danger {
+  color: #b14a3c;
+}
+
+.item-menu .item-menu-danger:hover,
+.item-menu .item-menu-danger:focus-visible {
+  background: #fbefec;
 }
 
 .product-brand {

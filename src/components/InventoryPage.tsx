@@ -3,7 +3,7 @@
 import { Plus, Search, SlidersHorizontal } from "lucide-react";
 import { useState } from "react";
 import { inventoryCategories } from "@/lib/sample-data";
-import type { InventoryItem } from "@/lib/types";
+import type { InventoryItem, ItemActions } from "@/lib/types";
 import { InventoryCard } from "./InventoryCard";
 import { PageFooter } from "./PageFooter";
 
@@ -12,10 +12,12 @@ export function InventoryPage({
   search,
   onScan,
   onReset,
+  itemActions,
 }: {
   inventory: InventoryItem[];
   search: string;
   onScan: () => void;
+  itemActions: ItemActions;
   /** Shown only when the inventory differs from the sample data. */
   onReset?: () => void;
 }) {
@@ -51,7 +53,7 @@ export function InventoryPage({
       </section>
       {filtered.length > 0 ? (
         <div className="product-grid inventory-grid">
-          {filtered.map((item) => <InventoryCard key={item.id} item={item} />)}
+          {filtered.map((item) => <InventoryCard key={item.id} item={item} actions={itemActions} />)}
         </div>
       ) : (
         <div className="empty-state"><Search size={23} /><strong>No finds match that search.</strong><span>Try another brand, color, or style.</span></div>
