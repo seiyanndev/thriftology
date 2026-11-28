@@ -2,6 +2,10 @@
 
 **Know what it's worth before you buy it.**
 
+**Live demo: [thriftology.vercel.app](https://thriftology.vercel.app)**
+
+![Thriftology dashboard](docs/screenshots/dashboard.jpg)
+
 Thriftology is a camera-first workspace for thrift resellers. This first milestone is a responsive Next.js web preview with a dashboard, searchable inventory, and an item-capture flow.
 
 ## Run locally
@@ -19,6 +23,12 @@ Open [http://localhost:3000](http://localhost:3000).
 - Searchable inventory with category filters and estimated profit per item.
 - Mobile-friendly scan dialog with camera/photo upload, editable item details, and a sample-result path.
 - Save-to-inventory flow for trying the interaction end to end.
+
+### Scan flow
+
+| Capture a find | Review and save |
+| --- | --- |
+| ![Scan dialog with photo upload](docs/screenshots/scan-capture.jpg) | ![Item details from the sample result](docs/screenshots/scan-details.jpg) |
 
 ## Preview limitations
 
