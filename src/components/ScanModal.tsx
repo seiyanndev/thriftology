@@ -1,0 +1,172 @@
+"use client";
+
+import { ArrowRight, Bookmark, Camera, Check, ScanLine, Sparkles, Upload, X } from "lucide-react";
+import Image from "next/image";
+import { type ChangeEvent, type FormEvent, useState } from "react";
+import { itemCategories, placeholderImage } from "@/lib/sample-data";
+import type { NewInventoryItem } from "@/lib/types";
+
+const MAX_PHOTOS = 4;
+const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
+
+const emptyForm = {
+  brand: "",
+  name: "",
+  category: "Outerwear",
+  color: "",
+  size: "",
+  boughtPrice: "",
+  askingPrice: "",
+};
+
+const sampleResult: typeof emptyForm = {
+  brand: "The North Face",
+  name: "Retro Nuptse 700 Puffer",
+  category: "Outerwear",
+  color: "Forest green",
+  size: "L",
+  boughtPrice: "950",
+  askingPrice: "4850",
+};
+
+function readAsDataUrl(file: File) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") resolve(reader.result);
+      else reject(new Error("Could not read the selected photo."));
+    };
+    reader.onerror = () => reject(new Error("Could not read the selected photo."));
+    reader.readAsDataURL(file);
+  });
+}
+
+export function ScanModal({
+  onClose,
+  onSave,
+}: {
+  onClose: () => void;
+  onSave: (item: NewInventoryItem) => void;
+}) {
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [step, setStep] = useState<"capture" | "details">("capture");
+  const [demoResult, setDemoResult] = useState(false);
+  const [form, setForm] = useState(emptyForm);
+  const [error, setError] = useState("");
+
+  const updateField = (field: keyof typeof emptyForm) => (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+    setForm({ ...form, [field]: event.target.value });
+
+  const handleFiles = (event: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files ?? []);
+    event.currentTarget.value = "";
+    if (!files.length) return;
+    if (files.length > MAX_PHOTOS) {
+      setError(`Choose up to ${MAX_PHOTOS} photos at a time.`);
+      return;
+    }
+    if (files.some((file) => file.size > MAX_PHOTO_BYTES)) {
+      setError("Each photo must be 8 MB or smaller.");
+      return;
+    }
+    setError("");
+    Promise.all(files.map(readAsDataUrl))
+      .then(setPhotos)
+      .catch(() => setError("One of those photos could not be opened. Please try another image."));
+  };
+
+  const showSampleResult = () => {
+    setDemoResult(true);
+    setForm(sampleResult);
+    setStep("details");
+  };
+
+  const reviewPhotos = () => {
+    setDemoResult(false);
+    setError("");
+    setStep("details");
+  };
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const boughtPrice = Number(form.boughtPrice);
+    const askingPrice = Number(form.askingPrice);
+    if (!form.brand.trim() || !form.name.trim() || !Number.isFinite(boughtPrice) || boughtPrice < 0 || !Number.isFinite(askingPrice) || askingPrice < 0) {
+      setError("Add a brand, item name, and valid purchase and asking prices.");
+      return;
+    }
+    onSave({
+      brand: form.brand.trim(),
+      name: form.name.trim(),
+      category: form.category,
+      color: form.color.trim() || "Not set",
+      size: form.size.trim() || "—",
+      boughtPrice,
+      askingPrice,
+      image: photos[0] ?? placeholderImage,
+    });
+  };
+
+  return (
+    <div className="modal-backdrop" role="presentation" onMouseDown={(event) => {
+      if (event.target === event.currentTarget) onClose();
+    }}>
+      <section className="scan-modal" role="dialog" aria-modal="true" aria-labelledby="scan-title">
+        <div className="modal-header">
+          <div className="modal-title-mark"><ScanLine size={19} /></div>
+          <div><span className="section-kicker">A NEW FIND</span><h2 id="scan-title">{step === "capture" ? "Scan an item" : "Add item details"}</h2></div>
+          <button className="icon-button modal-close" onClick={onClose} aria-label="Close scan dialog"><X size={19} /></button>
+        </div>
+        {step === "capture" ? (
+          <>
+            <p className="modal-intro">Capture a few details now. You can add more photos and identification tools as they become available.</p>
+            <label className="upload-zone">
+              <input type="file" accept="image/*" capture="environment" multiple onChange={handleFiles} />
+              {photos.length > 0 ? (
+                <div className="photo-previews">
+                  {photos.map((photo, index) => <Image src={photo} alt={`Selected item photo ${index + 1}`} width={70} height={87} unoptimized key={`${index}-${photo.slice(0, 20)}`} />)}
+                  <span><Check size={14} /> {photos.length} {photos.length === 1 ? "photo" : "photos"} added · tap to change</span>
+                </div>
+              ) : (
+                <>
+                  <div className="upload-icon"><Camera size={21} /></div>
+                  <strong>Take a photo or upload images</strong>
+                  <span>Front, logo, and tags work best · up to {MAX_PHOTOS} photos</span>
+                  <span className="upload-choose"><Upload size={14} /> Choose photos</span>
+                </>
+              )}
+            </label>
+            {error && <p className="form-error">{error}</p>}
+            <div className="modal-actions capture-actions">
+              <button className="text-button demo-link" onClick={showSampleResult}><Sparkles size={15} /> Try a sample result</button>
+              <button className="primary-button" onClick={reviewPhotos} disabled={photos.length === 0}>Add details <ArrowRight size={15} /></button>
+            </div>
+            <div className="modal-footnote"><Sparkles size={14} /> AI identification is not connected in this preview. Photo details stay in this browser session.</div>
+          </>
+        ) : (
+          <form onSubmit={submit}>
+            <div className="recognition-note">
+              {demoResult ? <Sparkles size={16} /> : <Camera size={16} />}
+              <span>{demoResult ? "Sample result · edit any field before saving." : "Photos added · AI identification isn’t connected yet. Enter what you know."}</span>
+            </div>
+            <div className="form-grid">
+              <label>Brand<input required value={form.brand} onChange={updateField("brand")} placeholder="e.g. Patagonia" /></label>
+              <label>Item name<input required value={form.name} onChange={updateField("name")} placeholder="e.g. Retro fleece jacket" /></label>
+              <label>Category<select value={form.category} onChange={updateField("category")}>{itemCategories.map((name) => <option key={name}>{name}</option>)}</select></label>
+              <label>Color<input value={form.color} onChange={updateField("color")} placeholder="e.g. Navy blue" /></label>
+              <label>Size<input value={form.size} onChange={updateField("size")} placeholder="e.g. M" /></label>
+              <label>Purchase price <span>(₱)</span><input required type="number" min="0" step="1" value={form.boughtPrice} onChange={updateField("boughtPrice")} placeholder="0" /></label>
+              <label className="full-field">Suggested asking price <span>(₱)</span><input required type="number" min="0" step="1" value={form.askingPrice} onChange={updateField("askingPrice")} placeholder="0" /></label>
+            </div>
+            {error && <p className="form-error">{error}</p>}
+            <div className="modal-actions">
+              <button type="button" className="secondary-button" onClick={() => setStep("capture")}>Back</button>
+              <button type="submit" className="primary-button"><Check size={16} /> Save to inventory</button>
+            </div>
+            <div className="modal-footnote"><Bookmark size={14} /> Details are saved in this preview only, not to an account.</div>
+          </form>
+        )}
+      </section>
+    </div>
+  );
+}
