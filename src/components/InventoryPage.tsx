@@ -21,7 +21,8 @@ const sortOptions: { key: SortKey; label: string }[] = [
 
 const sorters: Record<SortKey, ((a: InventoryItem, b: InventoryItem) => number) | null> = {
   newest: null, // Inventory is already stored newest first.
-  profit: (a, b) => b.askingPrice - b.boughtPrice - (a.askingPrice - a.boughtPrice),
+  // Sold items count at their sold price, as the API's profit sort does.
+  profit: (a, b) => (b.soldPrice ?? b.askingPrice) - b.boughtPrice - ((a.soldPrice ?? a.askingPrice) - a.boughtPrice),
   "price-high": (a, b) => b.askingPrice - a.askingPrice,
   "price-low": (a, b) => a.askingPrice - b.askingPrice,
 };
@@ -91,14 +92,11 @@ export function InventoryPage({
   inventory,
   search,
   onScan,
-  onReset,
   itemActions,
 }: {
   inventory: InventoryItem[];
   search: string;
   onScan: () => void;
-  /** Shown only when the inventory differs from the sample data. */
-  onReset?: () => void;
   itemActions: ItemActions;
 }) {
   const [category, setCategory] = useState("All items");
@@ -106,7 +104,7 @@ export function InventoryPage({
   const [sort, setSort] = useState<SortKey>("newest");
   const query = search.toLowerCase();
   const filtered = inventory.filter((item) => {
-    const matchesSearch = `${item.brand} ${item.name} ${item.category} ${item.color} ${item.size}`
+    const matchesSearch = `${item.brand} ${item.name} ${item.category} ${item.color ?? ""} ${item.size ?? ""}`
       .toLowerCase()
       .includes(query);
     const matchesCategory = category === "All items" || item.category === category;
@@ -147,10 +145,7 @@ export function InventoryPage({
           <span>{inventory.length === 0 ? "Scan an item to add your first find." : "Try another search, category, or status."}</span>
         </div>
       )}
-      <PageFooter>
-        {visible.length} of {inventory.length} items
-        {onReset && <button className="text-button footer-reset" onClick={onReset}>Reset to sample data</button>}
-      </PageFooter>
+      <PageFooter>{visible.length} of {inventory.length} items</PageFooter>
     </>
   );
 }

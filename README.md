@@ -2,27 +2,39 @@
 
 **Know what it's worth before you buy it.**
 
-**Live demo: [thriftology.vercel.app](https://thriftology.vercel.app)**
+**Live site: [thriftology.vercel.app](https://thriftology.vercel.app)**
 
 ![Thriftology dashboard](docs/screenshots/dashboard.jpg)
 
-Thriftology is a camera-first workspace for thrift resellers. This first milestone is a responsive Next.js web preview with a dashboard, searchable inventory, and an item-capture flow.
+Thriftology is a camera-first workspace for thrift resellers: sign in with Google, scan a find, and track your inventory, photos, margins and sales. This repo is the Next.js frontend; the data lives behind the [Thriftology API](https://github.com/seiyanndev/thriftology-api) (Laravel on Supabase).
 
 ## Run locally
 
+You'll need the API running too (see its README), and a Supabase project with Google sign-in enabled.
+
 ```bash
 npm install
+cp .env.example .env.local   # then fill in the three values
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+Open [http://localhost:3000](http://localhost:3000). Use `localhost`, not `127.0.0.1`: the API only accepts browser requests from the origins it lists.
 
-## What's in this preview
+| Variable | What it is |
+| --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase publishable key (public by design) |
+| `NEXT_PUBLIC_API_URL` | Thriftology API base URL, e.g. `http://127.0.0.1:8000` |
 
-- Reseller dashboard with sample sales, inventory, and sourcing insight cards.
-- Searchable inventory with category filters and estimated profit per item.
-- Mobile-friendly scan dialog with camera/photo upload, editable item details, and a sample-result path.
-- Save-to-inventory flow for trying the interaction end to end. Items you add are kept in your browser across reloads, and "Reset to sample data" on the inventory page restores the original sample.
+These are inlined into the browser bundle at build time, so they must be set in Vercel's project settings before a deploy, and must never hold a secret key.
+
+## What it does
+
+- **Google sign-in** through Supabase. Signed-out visitors see only the sign-in screen; each account has its own private inventory.
+- **Dashboard** with inventory value, items in stock, average margin and this month's sales from the API, a 7-day sales chart from items marked sold, and quick stats.
+- **Inventory** with search, category tabs, status filters and sorting by newest, profit or price.
+- **Scan dialog**: take or upload up to 4 photos (resized to 1600 px in the browser and uploaded straight to private storage), then enter the details.
+- **Item menu**: edit details, mark as listed, sold or draft, or delete.
 
 ### Scan flow
 
@@ -30,11 +42,9 @@ Open [http://localhost:3000](http://localhost:3000).
 | --- | --- |
 | ![Scan dialog with photo upload](docs/screenshots/scan-capture.jpg) | ![Item details from the sample result](docs/screenshots/scan-details.jpg) |
 
-## Preview limitations
+## Limitations
 
-Dashboard figures and the sample identification are illustrative. No vision model, OCR, marketplace pricing, authentication, API, or database is connected. Inventory changes are saved in the browser's `localStorage`, with photos resized to about 900 px, so they survive a reload but stay on that one browser and device. They are not synced to an account and are lost if site data is cleared. This is not a production data store.
-
-The next integration milestone is a Laravel REST API backed by Supabase Auth, Postgres, and Storage, followed by asynchronous image/OCR identification and source-linked marketplace pricing.
+The "Worth a second look" market insight and the scan dialog's "Try a sample result" are illustrative. No vision model, OCR or marketplace pricing is connected yet; those are the next milestone after launch. Editing an item doesn't yet add or remove its photos.
 
 ## Validation
 

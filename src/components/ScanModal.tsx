@@ -3,8 +3,8 @@
 import { ArrowRight, Bookmark, Camera, Check, ScanLine, Sparkles, Upload, X } from "lucide-react";
 import Image from "next/image";
 import { type ChangeEvent, type FormEvent, useState } from "react";
-import { itemCategories, placeholderImage } from "@/lib/sample-data";
-import type { InventoryItem, NewInventoryItem } from "@/lib/types";
+import { itemCategories } from "@/lib/sample-data";
+import type { InventoryItem, ItemDraft } from "@/lib/types";
 
 const MAX_PHOTOS = 4;
 const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
@@ -29,9 +29,10 @@ const sampleResult: typeof emptyForm = {
   askingPrice: "4850",
 };
 
-const MAX_PHOTO_EDGE = 900;
+/** Enough detail for tags and logos (and later, identification) while keeping uploads well under 1 MB. */
+const MAX_PHOTO_EDGE = 1600;
 
-/** Decodes a photo and re-encodes it as a small JPEG data URL so it fits in browser storage. */
+/** Decodes a photo and re-encodes it as a JPEG data URL no larger than MAX_PHOTO_EDGE. */
 function toCompressedDataUrl(file: File) {
   return new Promise<string>((resolve, reject) => {
     const url = URL.createObjectURL(file);
@@ -45,7 +46,7 @@ function toCompressedDataUrl(file: File) {
       const context = canvas.getContext("2d");
       if (!context) return reject(new Error("Could not process the selected photo."));
       context.drawImage(image, 0, 0, canvas.width, canvas.height);
-      resolve(canvas.toDataURL("image/jpeg", 0.8));
+      resolve(canvas.toDataURL("image/jpeg", 0.85));
     };
     image.onerror = () => {
       URL.revokeObjectURL(url);
@@ -60,8 +61,8 @@ function formFromItem(item: InventoryItem): typeof emptyForm {
     brand: item.brand,
     name: item.name,
     category: item.category,
-    color: item.color === "Not set" ? "" : item.color,
-    size: item.size === "—" ? "" : item.size,
+    color: item.color ?? "",
+    size: item.size ?? "",
     boughtPrice: String(item.boughtPrice),
     askingPrice: String(item.askingPrice),
   };
@@ -73,10 +74,12 @@ export function ScanModal({
   editing,
 }: {
   onClose: () => void;
-  onSave: (item: NewInventoryItem) => void;
+  /** Saves to the API; a rejected promise's message is shown in the dialog. */
+  onSave: (draft: ItemDraft) => Promise<void>;
   /** When set, the dialog opens straight on the details form to edit this item. */
   editing?: InventoryItem;
 }) {
+  const [saving, setSaving] = useState(false);
   const [photos, setPhotos] = useState<string[]>([]);
   const [step, setStep] = useState<"capture" | "details">(editing ? "details" : "capture");
   const [demoResult, setDemoResult] = useState(false);
@@ -117,7 +120,7 @@ export function ScanModal({
     setStep("details");
   };
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const boughtPrice = Number(form.boughtPrice);
     const askingPrice = Number(form.askingPrice);
@@ -125,27 +128,34 @@ export function ScanModal({
       setError("Add a brand, item name, and valid purchase and asking prices.");
       return;
     }
-    onSave({
-      brand: form.brand.trim(),
-      name: form.name.trim(),
-      category: form.category,
-      color: form.color.trim() || "Not set",
-      size: form.size.trim() || "—",
-      boughtPrice,
-      askingPrice,
-      image: photos[0] ?? editing?.image ?? placeholderImage,
-    });
+    setError("");
+    setSaving(true);
+    try {
+      await onSave({
+        brand: form.brand.trim(),
+        name: form.name.trim(),
+        category: form.category,
+        color: form.color.trim() || null,
+        size: form.size.trim() || null,
+        boughtPrice,
+        askingPrice,
+        photos: editing ? [] : photos,
+      });
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Couldn't save. Try again.");
+      setSaving(false);
+    }
   };
 
   return (
     <div className="modal-backdrop" role="presentation" onMouseDown={(event) => {
-      if (event.target === event.currentTarget) onClose();
+      if (event.target === event.currentTarget && !saving) onClose();
     }}>
       <section className="scan-modal" role="dialog" aria-modal="true" aria-labelledby="scan-title">
         <div className="modal-header">
           <div className="modal-title-mark"><ScanLine size={19} /></div>
           <div><span className="section-kicker">{editing ? "UPDATE A FIND" : "A NEW FIND"}</span><h2 id="scan-title">{editing ? "Edit item" : step === "capture" ? "Scan an item" : "Add item details"}</h2></div>
-          <button className="icon-button modal-close" onClick={onClose} aria-label="Close scan dialog"><X size={19} /></button>
+          <button className="icon-button modal-close" onClick={onClose} disabled={saving} aria-label="Close scan dialog"><X size={19} /></button>
         </div>
         {step === "capture" ? (
           <>
@@ -171,7 +181,7 @@ export function ScanModal({
               <button className="text-button demo-link" onClick={showSampleResult}><Sparkles size={15} /> Try a sample result</button>
               <button className="primary-button" onClick={reviewPhotos} disabled={photos.length === 0}>Add details <ArrowRight size={15} /></button>
             </div>
-            <div className="modal-footnote"><Sparkles size={14} /> AI identification is not connected in this preview. Photos are resized and kept in this browser only.</div>
+            <div className="modal-footnote"><Sparkles size={14} /> AI identification isn&apos;t connected yet. Photos are resized, then stored privately in your account.</div>
           </>
         ) : (
           <form onSubmit={submit}>
@@ -193,13 +203,15 @@ export function ScanModal({
             {error && <p className="form-error">{error}</p>}
             <div className="modal-actions">
               {editing ? (
-                <button type="button" className="secondary-button" onClick={onClose}>Cancel</button>
+                <button type="button" className="secondary-button" onClick={onClose} disabled={saving}>Cancel</button>
               ) : (
-                <button type="button" className="secondary-button" onClick={() => setStep("capture")}>Back</button>
+                <button type="button" className="secondary-button" onClick={() => setStep("capture")} disabled={saving}>Back</button>
               )}
-              <button type="submit" className="primary-button"><Check size={16} /> {editing ? "Save changes" : "Save to inventory"}</button>
+              <button type="submit" className="primary-button" disabled={saving}>
+                <Check size={16} /> {saving ? (photos.length && !editing ? "Saving and uploading…" : "Saving…") : editing ? "Save changes" : "Save to inventory"}
+              </button>
             </div>
-            <div className="modal-footnote"><Bookmark size={14} /> Saved in this browser only, not to an account.</div>
+            <div className="modal-footnote"><Bookmark size={14} /> Saved to your Thriftology account.</div>
           </form>
         )}
       </section>
