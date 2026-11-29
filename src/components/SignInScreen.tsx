@@ -1,7 +1,7 @@
 "use client";
 
 import { Shirt } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { signInWithGoogle } from "@/lib/supabase";
 
 function GoogleLogo() {
@@ -30,9 +30,27 @@ export function AuthCard({ children }: { children: ReactNode }) {
   );
 }
 
+/** Supabase sends failed sign-ins back with ?error_description=… (or in the #fragment). */
+function readSignInError(): string {
+  const params = new URLSearchParams(window.location.search);
+  const hash = new URLSearchParams(window.location.hash.slice(1));
+  const description = params.get("error_description") ?? hash.get("error_description");
+  const code = params.get("error_code") ?? hash.get("error_code") ?? params.get("error") ?? hash.get("error");
+  if (!description && !code) return "";
+  return `Google sign-in didn't finish: ${description ?? code}${description && code ? ` (${code})` : ""}`;
+}
+
 export function SignInScreen() {
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  // Rendered only in the browser (after the session check), so reading the URL here is safe.
+  const [error, setError] = useState(readSignInError);
+
+  useEffect(() => {
+    // Drop the error from the address bar so a reload or retry starts clean.
+    if (window.location.search || window.location.hash) {
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }, []);
 
   const start = async () => {
     setBusy(true);
