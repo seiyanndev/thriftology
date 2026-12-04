@@ -1,6 +1,7 @@
 "use client";
 
 import { Shirt } from "lucide-react";
+import Link from "next/link";
 import { type ReactNode, useEffect, useState } from "react";
 import { signInWithGoogle } from "@/lib/supabase";
 
@@ -71,7 +72,9 @@ export function SignInScreen() {
         <GoogleLogo /> {busy ? "Opening Google…" : "Continue with Google"}
       </button>
       {error && <p className="form-error" role="alert">{error}</p>}
-      <small className="auth-note">Your inventory is private to your account.</small>
+      <small className="auth-note">
+        Your inventory is private to your account. <Link href="/privacy">Privacy policy</Link>
+      </small>
     </AuthCard>
   );
 }

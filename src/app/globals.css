@@ -2248,3 +2248,8 @@ p {
     transition-duration: 0.01ms !important;
   }
 }
+
+.auth-note a {
+  color: var(--green);
+  text-decoration: underline;
+}
