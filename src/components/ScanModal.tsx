@@ -5,14 +5,14 @@ import Image from "next/image";
 import { type ChangeEvent, type FormEvent, useEffect, useRef, useState } from "react";
 import { MAX_PHOTOS, preparePhotos } from "@/lib/photos";
 import { itemCategories } from "@/lib/sample-data";
-import { readTags, type TagReading } from "@/lib/tag-reader";
+import { readTags, type TagResult } from "@/lib/tag-reader";
 import type { InventoryItem, ItemDraft } from "@/lib/types";
 import { type PhotoEntry, PhotoStrip } from "./PhotoStrip";
 
 type TagReadState =
   | { status: "idle" }
   | { status: "reading"; done: number; total: number }
-  | { status: "done"; found: TagReading }
+  | { status: "done"; found: TagResult }
   | { status: "failed" };
 
 const emptyForm = {
@@ -199,7 +199,13 @@ export function ScanModal({
           </>
         ) : (
           <form onSubmit={submit}>
-            {!editing && <RecognitionNote demoResult={demoResult} tagRead={tagRead} />}
+            {!editing && (
+              <RecognitionNote
+                demoResult={demoResult}
+                tagRead={tagRead}
+                onUseAsBrand={(text) => setForm((current) => ({ ...current, brand: text }))}
+              />
+            )}
             <PhotoStrip entries={photos} onChange={setPhotos} onAddFiles={addPhotos} disabled={saving} />
             <div className="form-grid">
               <label>Brand<input required value={form.brand} onChange={updateField("brand")} placeholder="e.g. Patagonia" /></label>
@@ -230,7 +236,15 @@ export function ScanModal({
 }
 
 /** What the dialog knows about the item so far: a sample, tags being read, or what the tags said. */
-function RecognitionNote({ demoResult, tagRead }: { demoResult: boolean; tagRead: TagReadState }) {
+function RecognitionNote({
+  demoResult,
+  tagRead,
+  onUseAsBrand,
+}: {
+  demoResult: boolean;
+  tagRead: TagReadState;
+  onUseAsBrand: (text: string) => void;
+}) {
   if (demoResult) {
     return <div className="recognition-note"><Sparkles size={16} /><span>Sample result · edit any field before saving.</span></div>;
   }
@@ -244,16 +258,30 @@ function RecognitionNote({ demoResult, tagRead }: { demoResult: boolean; tagRead
     );
   }
   if (tagRead.status === "done") {
-    const { brand, size } = tagRead.found;
+    const { brand, size, lines } = tagRead.found;
     const found = [brand && <>brand <strong>{brand}</strong></>, size && <>size <strong>{size}</strong></>].filter(Boolean);
     return (
-      <div className="recognition-note" role="status">
-        <ScanText size={16} />
-        <span>
-          {found.length
-            ? <>Read from your tags: {found.map((part, index) => <span key={index}>{index > 0 && " · "}{part}</span>)}. Check before saving.</>
-            : "Couldn't read a brand or size. Close-up, well-lit tag photos work best. Enter what you know."}
-        </span>
+      <div className="recognition-note recognition-note-stacked" role="status">
+        <div className="recognition-note-line">
+          <ScanText size={16} />
+          <span>
+            {found.length
+              ? <>Read from your tags: {found.map((part, index) => <span key={index}>{index > 0 && " · "}{part}</span>)}. Check before saving.</>
+              : lines.length
+                ? "Found text, but no brand or size it recognises."
+                : "Couldn't find any text on the photos. Fill the frame with the tag, in good light."}
+          </span>
+        </div>
+        {lines.length > 0 && (
+          <div className="tag-text">
+            <small>Text on your tags · tap to use as the brand</small>
+            <div className="tag-text-chips">
+              {lines.map((line) => (
+                <button type="button" key={line} className="tag-chip" onClick={() => onUseAsBrand(line)}>{line}</button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     );
   }
