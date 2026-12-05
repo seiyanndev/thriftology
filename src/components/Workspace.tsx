@@ -40,9 +40,12 @@ export function Workspace({ user }: { user: AppUser }) {
   const saveItem = async (draft: ItemDraft) => {
     const editing = modal?.editing;
     if (editing) {
-      await updateItem(editing.id, draft);
+      const { failedPhotos } = await updateItem(editing, draft);
       setModal(null);
-      showToast("Changes saved");
+      showToast(
+        failedPhotos ? `Saved, but ${failedPhotos} ${failedPhotos === 1 ? "photo" : "photos"} didn't upload` : "Changes saved",
+        failedPhotos ? "error" : "success",
+      );
     } else {
       const { failedPhotos } = await createItem(draft);
       setModal(null);

@@ -1,5 +1,5 @@
 import { apiUrl, getSupabase, signOut } from "./supabase";
-import type { InventoryItem, InventoryStats, InventoryStatus, ItemDraft } from "./types";
+import type { DraftPhoto, InventoryItem, InventoryStats, InventoryStatus, ItemDraft } from "./types";
 
 /** An error from the Thriftology API, with Laravel's per-field validation messages when there are any. */
 export class ApiError extends Error {
@@ -137,25 +137,54 @@ export async function fetchStats(): Promise<InventoryStats> {
 }
 
 /**
- * Creates the item, then uploads each photo. Returns how many photos failed, so the item is
- * never lost because of a photo.
+ * Uploads the draft's new photos and returns every photo id in the draft's order, plus how many
+ * uploads failed. A failed photo is skipped, so the item is never lost because of a photo.
  */
-export async function createItem(draft: ItemDraft): Promise<{ failedPhotos: number }> {
-  const { data: item } = await request<{ data: ApiItem }>("/items", { method: "POST", body: JSON.stringify(detailsToApi(draft)) });
-
+async function savePhotos(itemId: string, photos: DraftPhoto[]): Promise<{ order: string[]; failedPhotos: number }> {
+  const order: string[] = [];
   let failedPhotos = 0;
-  for (const photo of draft.photos) {
+  for (const photo of photos) {
+    if ("id" in photo) {
+      order.push(photo.id);
+      continue;
+    }
     try {
-      await uploadPhoto(item.id, photo);
+      order.push(await uploadPhoto(itemId, photo.dataUrl));
     } catch {
       failedPhotos++;
     }
   }
+  return { order, failedPhotos };
+}
+
+async function reorderPhotos(itemId: string, order: string[]): Promise<void> {
+  await request(`/items/${itemId}/photos`, { method: "PATCH", body: JSON.stringify({ order }) });
+}
+
+/** Creates the item, then uploads its photos in order. */
+export async function createItem(draft: ItemDraft): Promise<{ failedPhotos: number }> {
+  const { data: item } = await request<{ data: ApiItem }>("/items", { method: "POST", body: JSON.stringify(detailsToApi(draft)) });
+  const { failedPhotos } = await savePhotos(item.id, draft.photos);
   return { failedPhotos };
 }
 
-export async function updateItem(id: string, draft: ItemDraft): Promise<void> {
-  await request(`/items/${id}`, { method: "PATCH", body: JSON.stringify(detailsToApi(draft)) });
+/**
+ * Saves the details, then brings the photos in line with the draft: deletes the ones removed
+ * (first, to free slots under the 4-photo limit), uploads new ones, and saves the order.
+ */
+export async function updateItem(item: InventoryItem, draft: ItemDraft): Promise<{ failedPhotos: number }> {
+  await request(`/items/${item.id}`, { method: "PATCH", body: JSON.stringify(detailsToApi(draft)) });
+
+  const kept = new Set(draft.photos.flatMap((photo) => ("id" in photo ? [photo.id] : [])));
+  for (const photo of item.photos.filter((existing) => !kept.has(existing.id))) {
+    await request(`/items/${item.id}/photos/${photo.id}`, { method: "DELETE" });
+  }
+
+  const { order, failedPhotos } = await savePhotos(item.id, draft.photos);
+  const unchanged = order.length === item.photos.length && order.every((photoId, index) => item.photos[index]?.id === photoId);
+  if (order.length > 1 && !unchanged) await reorderPhotos(item.id, order);
+
+  return { failedPhotos };
 }
 
 export async function setItemStatus(id: string, status: InventoryStatus): Promise<void> {
@@ -166,8 +195,8 @@ export async function deleteItem(id: string): Promise<void> {
   await request(`/items/${id}`, { method: "DELETE" });
 }
 
-/** Two-step upload: get a one-time link, PUT the file to Supabase Storage, then record it. */
-async function uploadPhoto(itemId: string, dataUrl: string): Promise<void> {
+/** Two-step upload: get a one-time link, PUT the file to Supabase Storage, then record it. Returns the photo's id. */
+async function uploadPhoto(itemId: string, dataUrl: string): Promise<string> {
   const blob = await (await fetch(dataUrl)).blob();
   const { width, height } = await imageSize(dataUrl);
 
@@ -179,7 +208,11 @@ async function uploadPhoto(itemId: string, dataUrl: string): Promise<void> {
   const stored = await fetch(upload.upload_url, { method: "PUT", body: blob, headers: { "Content-Type": blob.type } });
   if (!stored.ok) throw new ApiError("The photo didn't upload.", stored.status);
 
-  await request(`/items/${itemId}/photos`, { method: "POST", body: JSON.stringify({ path: upload.path, width, height }) });
+  const { data: photo } = await request<{ data: { id: string } }>(`/items/${itemId}/photos`, {
+    method: "POST",
+    body: JSON.stringify({ path: upload.path, width, height }),
+  });
+  return photo.id;
 }
 
 function imageSize(src: string): Promise<{ width: number; height: number }> {

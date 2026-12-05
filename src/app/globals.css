@@ -2253,3 +2253,143 @@ p {
   color: var(--green);
   text-decoration: underline;
 }
+
+/* Photo strip in the item dialog: reorder, remove, add. */
+.photo-strip-field {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.photo-strip-label {
+  color: #626d63;
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.photo-strip-label small {
+  margin-left: 4px;
+  color: #9aa199;
+  font-weight: 400;
+}
+
+.photo-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.photo-tile {
+  position: relative;
+  width: 78px;
+  height: 98px;
+  overflow: hidden;
+  border: 1px solid #e5e9e3;
+  border-radius: 7px;
+  background: #f0f2ef;
+}
+
+.photo-tile img,
+.photo-tile-missing {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.photo-tile-missing {
+  display: grid;
+  place-items: center;
+  color: #a9b3a8;
+}
+
+.photo-tile-cover {
+  position: absolute;
+  top: 5px;
+  left: 5px;
+  padding: 2px 5px;
+  border-radius: 4px;
+  color: #fff;
+  background: #2f7042e6;
+  font-size: 8px;
+  font-weight: 650;
+}
+
+.photo-tile-remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: #fff;
+  background: #1f2a22b3;
+  cursor: pointer;
+}
+
+.photo-tile-moves {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  left: 4px;
+  display: flex;
+  justify-content: space-between;
+}
+
+.photo-tile-moves button {
+  display: grid;
+  width: 24px;
+  height: 22px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  color: #2b342c;
+  background: #ffffffe6;
+  cursor: pointer;
+}
+
+.photo-tile-moves button:disabled,
+.photo-tile-remove:disabled {
+  cursor: default;
+  opacity: 0.35;
+}
+
+.photo-tile-add {
+  display: grid;
+  width: 78px;
+  height: 98px;
+  place-content: center;
+  justify-items: center;
+  gap: 4px;
+  border: 1px dashed #cbd9c8;
+  border-radius: 7px;
+  color: #54815a;
+  background: #fbfcfa;
+  font-size: 9px;
+  cursor: pointer;
+}
+
+.photo-tile-add:hover {
+  border-color: #85ab87;
+  background: #f8fbf6;
+}
+
+.photo-tile-add > input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+}
+
+.photo-tile-add-disabled {
+  cursor: default;
+  opacity: 0.5;
+}

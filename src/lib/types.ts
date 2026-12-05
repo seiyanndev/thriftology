@@ -23,7 +23,10 @@ export type InventoryItem = {
   photos: ItemPhoto[];
 };
 
-/** What the scan and edit dialog produces. Photos are compressed JPEG data URLs, only for new items. */
+/** A photo in the dialog: one already saved (by id) or a new one (a compressed JPEG data URL). */
+export type DraftPhoto = { id: string } | { dataUrl: string };
+
+/** What the scan and edit dialog produces. Photos are in display order; the first is the cover. */
 export type ItemDraft = {
   brand: string;
   name: string;
@@ -32,7 +35,7 @@ export type ItemDraft = {
   size: string | null;
   boughtPrice: number;
   askingPrice: number;
-  photos: string[];
+  photos: DraftPhoto[];
 };
 
 /** Dashboard numbers from the API, in pesos. */

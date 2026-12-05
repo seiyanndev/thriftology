@@ -3,11 +3,10 @@
 import { ArrowRight, Bookmark, Camera, Check, ScanLine, Sparkles, Upload, X } from "lucide-react";
 import Image from "next/image";
 import { type ChangeEvent, type FormEvent, useState } from "react";
+import { MAX_PHOTOS, preparePhotos } from "@/lib/photos";
 import { itemCategories } from "@/lib/sample-data";
 import type { InventoryItem, ItemDraft } from "@/lib/types";
-
-const MAX_PHOTOS = 4;
-const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
+import { type PhotoEntry, PhotoStrip } from "./PhotoStrip";
 
 const emptyForm = {
   brand: "",
@@ -29,33 +28,6 @@ const sampleResult: typeof emptyForm = {
   askingPrice: "4850",
 };
 
-/** Enough detail for tags and logos (and later, identification) while keeping uploads well under 1 MB. */
-const MAX_PHOTO_EDGE = 1600;
-
-/** Decodes a photo and re-encodes it as a JPEG data URL no larger than MAX_PHOTO_EDGE. */
-function toCompressedDataUrl(file: File) {
-  return new Promise<string>((resolve, reject) => {
-    const url = URL.createObjectURL(file);
-    const image = new window.Image();
-    image.onload = () => {
-      URL.revokeObjectURL(url);
-      const scale = Math.min(1, MAX_PHOTO_EDGE / Math.max(image.naturalWidth, image.naturalHeight));
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.round(image.naturalWidth * scale);
-      canvas.height = Math.round(image.naturalHeight * scale);
-      const context = canvas.getContext("2d");
-      if (!context) return reject(new Error("Could not process the selected photo."));
-      context.drawImage(image, 0, 0, canvas.width, canvas.height);
-      resolve(canvas.toDataURL("image/jpeg", 0.85));
-    };
-    image.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(new Error("Could not read the selected photo."));
-    };
-    image.src = url;
-  });
-}
-
 function formFromItem(item: InventoryItem): typeof emptyForm {
   return {
     brand: item.brand,
@@ -67,6 +39,11 @@ function formFromItem(item: InventoryItem): typeof emptyForm {
     askingPrice: String(item.askingPrice),
   };
 }
+
+const newEntry = (dataUrl: string): PhotoEntry => ({ key: crypto.randomUUID(), src: dataUrl, photo: { dataUrl } });
+
+const entriesFromItem = (item: InventoryItem): PhotoEntry[] =>
+  item.photos.map((photo) => ({ key: photo.id, src: photo.url, photo: { id: photo.id } }));
 
 export function ScanModal({
   onClose,
@@ -80,32 +57,34 @@ export function ScanModal({
   editing?: InventoryItem;
 }) {
   const [saving, setSaving] = useState(false);
-  const [photos, setPhotos] = useState<string[]>([]);
+  const [photos, setPhotos] = useState<PhotoEntry[]>(() => (editing ? entriesFromItem(editing) : []));
   const [step, setStep] = useState<"capture" | "details">(editing ? "details" : "capture");
   const [demoResult, setDemoResult] = useState(false);
   const [form, setForm] = useState(editing ? formFromItem(editing) : emptyForm);
   const categoryOptions = editing && !itemCategories.includes(editing.category) ? [...itemCategories, editing.category] : itemCategories;
   const [error, setError] = useState("");
+  const hasNewPhotos = photos.some((entry) => "dataUrl" in entry.photo);
 
   const updateField = (field: keyof typeof emptyForm) => (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setForm({ ...form, [field]: event.target.value });
 
-  const handleFiles = (event: ChangeEvent<HTMLInputElement>) => {
+  /** Capture step: the chosen files replace any picked so far ("tap to change"). */
+  const replacePhotos = (event: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files ?? []);
     event.currentTarget.value = "";
     if (!files.length) return;
-    if (files.length > MAX_PHOTOS) {
-      setError(`Choose up to ${MAX_PHOTOS} photos at a time.`);
-      return;
-    }
-    if (files.some((file) => file.size > MAX_PHOTO_BYTES)) {
-      setError("Each photo must be 8 MB or smaller.");
-      return;
-    }
     setError("");
-    Promise.all(files.map(toCompressedDataUrl))
-      .then(setPhotos)
-      .catch(() => setError("One of those photos could not be opened. Please try another image."));
+    preparePhotos(files, MAX_PHOTOS)
+      .then((dataUrls) => setPhotos(dataUrls.map(newEntry)))
+      .catch((caught: Error) => setError(caught.message));
+  };
+
+  /** Details step: added files go after the existing photos. */
+  const addPhotos = (files: File[]) => {
+    setError("");
+    preparePhotos(files, MAX_PHOTOS - photos.length)
+      .then((dataUrls) => setPhotos((current) => [...current, ...dataUrls.map(newEntry)].slice(0, MAX_PHOTOS)))
+      .catch((caught: Error) => setError(caught.message));
   };
 
   const showSampleResult = () => {
@@ -139,7 +118,7 @@ export function ScanModal({
         size: form.size.trim() || null,
         boughtPrice,
         askingPrice,
-        photos: editing ? [] : photos,
+        photos: photos.map((entry) => entry.photo),
       });
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Couldn't save. Try again.");
@@ -161,10 +140,10 @@ export function ScanModal({
           <>
             <p className="modal-intro">Capture a few details now. You can add more photos and identification tools as they become available.</p>
             <label className="upload-zone">
-              <input type="file" accept="image/*" capture="environment" multiple onChange={handleFiles} />
+              <input type="file" accept="image/*" capture="environment" multiple onChange={replacePhotos} />
               {photos.length > 0 ? (
                 <div className="photo-previews">
-                  {photos.map((photo, index) => <Image src={photo} alt={`Selected item photo ${index + 1}`} width={70} height={87} unoptimized key={`${index}-${photo.slice(0, 20)}`} />)}
+                  {photos.map((entry, index) => entry.src && <Image src={entry.src} alt={`Selected item photo ${index + 1}`} width={70} height={87} unoptimized key={entry.key} />)}
                   <span><Check size={14} /> {photos.length} {photos.length === 1 ? "photo" : "photos"} added · tap to change</span>
                 </div>
               ) : (
@@ -191,6 +170,7 @@ export function ScanModal({
                 <span>{demoResult ? "Sample result · edit any field before saving." : "Photos added · AI identification isn’t connected yet. Enter what you know."}</span>
               </div>
             )}
+            <PhotoStrip entries={photos} onChange={setPhotos} onAddFiles={addPhotos} disabled={saving} />
             <div className="form-grid">
               <label>Brand<input required value={form.brand} onChange={updateField("brand")} placeholder="e.g. Patagonia" /></label>
               <label>Item name<input required value={form.name} onChange={updateField("name")} placeholder="e.g. Retro fleece jacket" /></label>
@@ -208,7 +188,7 @@ export function ScanModal({
                 <button type="button" className="secondary-button" onClick={() => setStep("capture")} disabled={saving}>Back</button>
               )}
               <button type="submit" className="primary-button" disabled={saving}>
-                <Check size={16} /> {saving ? (photos.length && !editing ? "Saving and uploading…" : "Saving…") : editing ? "Save changes" : "Save to inventory"}
+                <Check size={16} /> {saving ? (hasNewPhotos ? "Saving and uploading…" : "Saving…") : editing ? "Save changes" : "Save to inventory"}
               </button>
             </div>
             <div className="modal-footnote"><Bookmark size={14} /> Saved to your Thriftology account.</div>

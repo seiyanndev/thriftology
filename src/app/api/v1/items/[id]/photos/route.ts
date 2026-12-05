@@ -1,5 +1,5 @@
 import { authenticate, storageUrl } from "@/lib/server/auth";
-import { invalid, isUuid, json, notFound, readJson, serverError } from "@/lib/server/http";
+import { invalid, isUuid, json, noContent, notFound, readJson, serverError } from "@/lib/server/http";
 import { CONTENT_TYPES, MAX_PHOTOS, PHOTO_BUCKET, VIEW_LINK_SECONDS } from "@/lib/server/items";
 
 const UUID_PATTERN = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
@@ -66,4 +66,41 @@ export async function POST(request: Request, context: RouteContext<"/api/v1/item
     { data: { id: photo.id, position: photo.position, url: signed?.signedUrl ?? null, width: photo.width, height: photo.height } },
     201,
   );
+}
+
+/**
+ * Reorder an item's photos (204). Send { "order": [photoId, …] } listing every photo of the item
+ * exactly once; the first becomes the cover.
+ */
+export async function PATCH(request: Request, context: RouteContext<"/api/v1/items/[id]/photos">) {
+  const caller = await authenticate(request);
+  if (caller instanceof Response) return caller;
+  const { id } = await context.params;
+  if (!isUuid(id)) return notFound();
+
+  const { data: item, error: itemError } = await caller.supabase.from("items").select("id").eq("id", id).is("deleted_at", null).maybeSingle();
+  if (itemError) return serverError("reading an item", itemError);
+  if (!item) return notFound();
+
+  const body = await readJson(request);
+  const order = Array.isArray(body?.order) ? body.order : null;
+  const { data: photos, error: photosError } = await caller.supabase.from("item_photos").select("id, position").eq("item_id", id);
+  if (photosError) return serverError("reading photos", photosError);
+
+  const current = new Set(photos.map((photo) => photo.id));
+  const valid =
+    order !== null &&
+    order.length === current.size &&
+    new Set(order).size === order.length &&
+    order.every((photoId): photoId is string => typeof photoId === "string" && current.has(photoId));
+  if (!valid) return invalid({ order: ["The order must list each of this item's photos exactly once."] });
+
+  // At most 4 photos, so one small update each; only positions that change are written.
+  for (const [position, photoId] of order.entries()) {
+    if (photos.find((photo) => photo.id === photoId)?.position === position) continue;
+    const { error } = await caller.supabase.from("item_photos").update({ position }).eq("id", photoId).eq("item_id", id);
+    if (error) return serverError("reordering photos", error);
+  }
+
+  return noContent();
 }
