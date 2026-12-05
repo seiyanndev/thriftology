@@ -1,12 +1,19 @@
 "use client";
 
-import { ArrowRight, Bookmark, Camera, Check, ScanLine, Sparkles, Upload, X } from "lucide-react";
+import { ArrowRight, Bookmark, Camera, Check, Loader2, ScanLine, ScanText, Sparkles, Upload, X } from "lucide-react";
 import Image from "next/image";
-import { type ChangeEvent, type FormEvent, useState } from "react";
+import { type ChangeEvent, type FormEvent, useEffect, useRef, useState } from "react";
 import { MAX_PHOTOS, preparePhotos } from "@/lib/photos";
 import { itemCategories } from "@/lib/sample-data";
+import { readTags, type TagReading } from "@/lib/tag-reader";
 import type { InventoryItem, ItemDraft } from "@/lib/types";
 import { type PhotoEntry, PhotoStrip } from "./PhotoStrip";
+
+type TagReadState =
+  | { status: "idle" }
+  | { status: "reading"; done: number; total: number }
+  | { status: "done"; found: TagReading }
+  | { status: "failed" };
 
 const emptyForm = {
   brand: "",
@@ -63,7 +70,34 @@ export function ScanModal({
   const [form, setForm] = useState(editing ? formFromItem(editing) : emptyForm);
   const categoryOptions = editing && !itemCategories.includes(editing.category) ? [...itemCategories, editing.category] : itemCategories;
   const [error, setError] = useState("");
+  const [tagRead, setTagRead] = useState<TagReadState>({ status: "idle" });
+  // Each read gets a number; a newer read, or closing the dialog, makes older ones stop and stay quiet.
+  const readRun = useRef(0);
   const hasNewPhotos = photos.some((entry) => "dataUrl" in entry.photo);
+
+  useEffect(() => () => {
+    readRun.current = -1;
+  }, []);
+
+  /** Reads the new photos' tags in the background and fills brand and size if they're still empty. */
+  const startTagRead = () => {
+    const dataUrls = photos.flatMap((entry) => ("dataUrl" in entry.photo ? [entry.photo.dataUrl] : []));
+    if (!dataUrls.length) return;
+    const run = ++readRun.current;
+    const stale = () => readRun.current !== run;
+    setTagRead({ status: "reading", done: 0, total: dataUrls.length });
+    readTags(dataUrls, (done, total) => !stale() && setTagRead({ status: "reading", done, total }), stale)
+      .then((found) => {
+        if (stale()) return;
+        setTagRead({ status: "done", found });
+        setForm((current) => ({
+          ...current,
+          brand: current.brand.trim() || !found.brand ? current.brand : found.brand,
+          size: current.size.trim() || !found.size ? current.size : found.size,
+        }));
+      })
+      .catch(() => !stale() && setTagRead({ status: "failed" }));
+  };
 
   const updateField = (field: keyof typeof emptyForm) => (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setForm({ ...form, [field]: event.target.value });
@@ -97,6 +131,7 @@ export function ScanModal({
     setDemoResult(false);
     setError("");
     setStep("details");
+    startTagRead();
   };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -160,16 +195,11 @@ export function ScanModal({
               <button className="text-button demo-link" onClick={showSampleResult}><Sparkles size={15} /> Try a sample result</button>
               <button className="primary-button" onClick={reviewPhotos} disabled={photos.length === 0}>Add details <ArrowRight size={15} /></button>
             </div>
-            <div className="modal-footnote"><Sparkles size={14} /> AI identification isn&apos;t connected yet. Photos are resized, then stored privately in your account.</div>
+            <div className="modal-footnote"><ScanText size={14} /> Brand and size are read from your tag photos on this device. Photos are resized, then stored privately in your account.</div>
           </>
         ) : (
           <form onSubmit={submit}>
-            {!editing && (
-              <div className="recognition-note">
-                {demoResult ? <Sparkles size={16} /> : <Camera size={16} />}
-                <span>{demoResult ? "Sample result · edit any field before saving." : "Photos added · AI identification isn’t connected yet. Enter what you know."}</span>
-              </div>
-            )}
+            {!editing && <RecognitionNote demoResult={demoResult} tagRead={tagRead} />}
             <PhotoStrip entries={photos} onChange={setPhotos} onAddFiles={addPhotos} disabled={saving} />
             <div className="form-grid">
               <label>Brand<input required value={form.brand} onChange={updateField("brand")} placeholder="e.g. Patagonia" /></label>
@@ -197,4 +227,38 @@ export function ScanModal({
       </section>
     </div>
   );
+}
+
+/** What the dialog knows about the item so far: a sample, tags being read, or what the tags said. */
+function RecognitionNote({ demoResult, tagRead }: { demoResult: boolean; tagRead: TagReadState }) {
+  if (demoResult) {
+    return <div className="recognition-note"><Sparkles size={16} /><span>Sample result · edit any field before saving.</span></div>;
+  }
+  if (tagRead.status === "reading") {
+    const current = Math.min(tagRead.done + 1, tagRead.total);
+    return (
+      <div className="recognition-note" role="status">
+        <Loader2 size={16} className="spin" />
+        <span>Reading your tags… photo {current} of {tagRead.total}. You can start typing meanwhile.</span>
+      </div>
+    );
+  }
+  if (tagRead.status === "done") {
+    const { brand, size } = tagRead.found;
+    const found = [brand && <>brand <strong>{brand}</strong></>, size && <>size <strong>{size}</strong></>].filter(Boolean);
+    return (
+      <div className="recognition-note" role="status">
+        <ScanText size={16} />
+        <span>
+          {found.length
+            ? <>Read from your tags: {found.map((part, index) => <span key={index}>{index > 0 && " · "}{part}</span>)}. Check before saving.</>
+            : "Couldn't read a brand or size. Close-up, well-lit tag photos work best. Enter what you know."}
+        </span>
+      </div>
+    );
+  }
+  if (tagRead.status === "failed") {
+    return <div className="recognition-note"><Camera size={16} /><span>Couldn&apos;t read the tags this time. Enter what you know.</span></div>;
+  }
+  return <div className="recognition-note"><Camera size={16} /><span>Photos added · enter what you know.</span></div>;
 }

@@ -63,7 +63,10 @@ Another user's item, a deleted item and a malformed id all answer 404.
 - **Dashboard** with inventory value, items in stock, average margin and this month's sales from the API, a 7-day sales chart from items marked sold, and quick stats.
 - **Inventory** with search, category tabs, status filters and sorting by newest, profit or price.
 - **Scan dialog**: take or upload up to 4 photos (resized to 1600 px in the browser and uploaded straight to private storage), then enter the details.
+- **Tag reading**: the scan dialog reads the text on your tag photos with [Tesseract.js](https://github.com/naptha/tesseract.js), on the device, and fills in the brand (from a list of common resale brands, in [`src/lib/tag-parse.ts`](src/lib/tag-parse.ts)) and the size, only where those fields are empty. Its English data (a few MB) downloads on first use and is cached.
+- **Photos** can be added, removed and reordered when editing an item; the first is the cover.
 - **Item menu**: edit details, mark as listed, sold or draft, or delete.
+- **Installable**: add it to your phone's home screen to open it full-screen like an app.
 
 ### Scan flow
 
@@ -73,11 +76,12 @@ Another user's item, a deleted item and a malformed id all answer 404.
 
 ## Limitations
 
-The "Worth a second look" market insight and the scan dialog's "Try a sample result" are illustrative. No vision model, OCR or marketplace pricing is connected yet; those are the next milestone after launch. Editing an item doesn't yet add or remove its photos.
+The "Worth a second look" market insight and the scan dialog's "Try a sample result" are illustrative. Tag reading recognises printed text only, not the item itself, and only brands on its list; marketplace pricing isn't connected yet.
 
 ## Validation
 
 ```bash
+npm test        # tag-parsing tests
 npm run lint
 npm run build
 ```
