@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
@@ -19,6 +19,13 @@ export const metadata: Metadata = {
   },
   description:
     "Know what it's worth before you buy it. Identify, price, and manage your thrift finds with Thriftology.",
+  applicationName: "Thriftology",
+  // Home-screen behaviour on iPhone and iPad (the icon comes from app/apple-icon.tsx).
+  appleWebApp: { capable: true, title: "Thriftology", statusBarStyle: "default" },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#f7f8f6",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

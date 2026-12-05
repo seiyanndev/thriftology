@@ -19,8 +19,9 @@ Thriftology is a camera-first workspace for thrift resellers: sign in with Googl
 
 1. Create a project, then a **private** Storage bucket named `item-photos` (5 MB limit; `image/jpeg`, `image/png`, `image/webp`).
 2. Make sure the **Data API** is on with the `public` schema exposed (Project Settings > Data API).
-3. Run [`supabase/migrations/20261205000000_init.sql`](supabase/migrations/20261205000000_init.sql) in the SQL Editor.
-4. Turn on Google sign-in (Authentication > Sign In / Providers) and add your site's URLs under Authentication > URL Configuration.
+3. Run each file in [`supabase/migrations`](supabase/migrations), oldest first, in the SQL Editor.
+4. Free projects pause after about a week without activity. The [Keep Supabase awake](.github/workflows/keep-supabase-awake.yml) GitHub Action pings the database every 3 days to prevent that; it needs the `keepalive` migration.
+5. Turn on Google sign-in (Authentication > Sign In / Providers) and add your site's URLs under Authentication > URL Configuration.
 
 ## Run locally
 
