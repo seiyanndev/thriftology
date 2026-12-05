@@ -6,27 +6,55 @@
 
 ![Thriftology dashboard](docs/screenshots/dashboard.jpg)
 
-Thriftology is a camera-first workspace for thrift resellers: sign in with Google, scan a find, and track your inventory, photos, margins and sales. This repo is the Next.js frontend; the data lives behind the [Thriftology API](https://github.com/seiyanndev/thriftology-api) (Laravel on Supabase).
+Thriftology is a camera-first workspace for thrift resellers: sign in with Google, scan a find, and track your inventory, photos, margins and sales. It's one Next.js app on Vercel: the pages, plus server routes under `/api/v1` that talk to Supabase (Auth, Postgres and Storage) as the signed-in user.
+
+## How it fits together
+
+- **Sign-in:** Google through Supabase Auth. The browser keeps the session and sends its access token to `/api/v1/*`.
+- **Server routes** (`src/app/api/v1`): verify the token against the project's published signing keys, then query Supabase **as that user**, so the database's row-level security limits every request to the user's own rows and files. No secret key is needed anywhere.
+- **Database rules** (`supabase/migrations`): per-user access, recording a sale when an item is marked sold, at most 4 photos per item, profiles created at sign-up, and the dashboard stats.
+- **Photos:** resized in the browser, uploaded straight to a private Storage bucket with one-time links, and shown through links that expire after an hour.
+
+## Set up Supabase (once)
+
+1. Create a project, then a **private** Storage bucket named `item-photos` (5 MB limit; `image/jpeg`, `image/png`, `image/webp`).
+2. Make sure the **Data API** is on with the `public` schema exposed (Project Settings > Data API).
+3. Run [`supabase/migrations/20261205000000_init.sql`](supabase/migrations/20261205000000_init.sql) in the SQL Editor.
+4. Turn on Google sign-in (Authentication > Sign In / Providers) and add your site's URLs under Authentication > URL Configuration.
 
 ## Run locally
 
-You'll need the API running too (see its README), and a Supabase project with Google sign-in enabled.
-
 ```bash
 npm install
-cp .env.example .env.local   # then fill in the three values
+cp .env.example .env.local   # then fill in the two values
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Use `localhost`, not `127.0.0.1`: the API only accepts browser requests from the origins it lists.
+Open [http://localhost:3000](http://localhost:3000).
 
 | Variable | What it is |
 | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase publishable key (public by design) |
-| `NEXT_PUBLIC_API_URL` | Thriftology API base URL, e.g. `http://127.0.0.1:8000` |
 
 These are inlined into the browser bundle at build time, so they must be set in Vercel's project settings before a deploy, and must never hold a secret key.
+
+## API
+
+All routes need `Authorization: Bearer <Supabase access token>`. Prices are whole centavos (`485000` = ₱4,850).
+
+| Method | Path | What it does |
+| --- | --- | --- |
+| GET / PATCH | `/api/v1/me` | Your profile; update `display_name` or `currency` |
+| GET | `/api/v1/items` | Your items, newest first, with photos. Query: `status`, `category`, `per_page` (1–100), `page` |
+| POST | `/api/v1/items` | Add an item (201) |
+| GET / PATCH / DELETE | `/api/v1/items/{id}` | One item; change fields; delete (soft) |
+| POST | `/api/v1/items/{id}/photos/upload-url` | One-time upload link for `content_type` |
+| POST | `/api/v1/items/{id}/photos` | Record an uploaded photo by its `path` (201) |
+| DELETE | `/api/v1/items/{id}/photos/{photoId}` | Delete a photo and its file |
+| GET | `/api/v1/stats/summary` | Dashboard numbers; `timezone` sets when the month starts |
+
+Another user's item, a deleted item and a malformed id all answer 404.
 
 ## What it does
 

@@ -3,10 +3,11 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 // Written out in full so Next.js inlines them into the browser bundle at build time.
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-export const apiUrl = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "");
+/** The app's own server routes (same origin). Override only to point at a different deployment. */
+export const apiUrl = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/$/, "");
 
-/** False until the three NEXT_PUBLIC_ variables are set (see .env.example). */
-export const isConfigured = Boolean(supabaseUrl && publishableKey && apiUrl);
+/** False until the two Supabase NEXT_PUBLIC_ variables are set (see .env.example). */
+export const isConfigured = Boolean(supabaseUrl && publishableKey);
 
 let client: SupabaseClient | null = null;
 

@@ -13,8 +13,8 @@ export default function Home() {
       <AuthCard>
         <h1>Setup needed</h1>
         <p>
-          Copy <code>.env.example</code> to <code>.env.local</code>, fill in the Supabase and API settings, then restart{" "}
-          <code>npm run dev</code>.
+          Copy <code>.env.example</code> to <code>.env.local</code>, fill in the two Supabase settings, then restart{" "}
+          <code>npm run dev</code>. On Vercel, add them under Settings → Environment Variables and redeploy.
         </p>
       </AuthCard>
     );
