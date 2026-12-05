@@ -1,4 +1,4 @@
-import { authenticate } from "@/lib/server/auth";
+import { authenticate, serviceClient } from "@/lib/server/auth";
 import { invalid, json, readJson, serverError } from "@/lib/server/http";
 
 /**
@@ -7,15 +7,15 @@ import { invalid, json, readJson, serverError } from "@/lib/server/http";
  * can fall back to tag reading quietly:
  *   ok          — logos (maybe none) found
  *   limited     — the free-tier limit for today or this month is reached; Google wasn't called
- *   unavailable — no API key is configured
+ *   unavailable — the Google or Supabase server key isn't configured
  *   error       — Google didn't answer properly
+ *
+ * The free-tier limits (60 images a day, 900 a month) live in the database function
+ * claim_vision_scans, which only this server can call (with the Supabase secret key).
  */
 
 const MAX_IMAGES = 2;
 const MAX_BASE64_LENGTH = 2_000_000; // ~1.5 MB per image; the app sends ~1024 px JPEGs, far smaller.
-// Google's free tier is 1,000 images a month; stay under it with room to spare.
-const MONTHLY_LIMIT = Number(process.env.VISION_MONTHLY_LIMIT ?? 900);
-const DAILY_LIMIT = Number(process.env.VISION_DAILY_LIMIT ?? 60);
 
 type VisionResponse = {
   responses?: { logoAnnotations?: { description?: string; score?: number }[]; error?: { message?: string } }[];
@@ -41,14 +41,11 @@ export async function POST(request: Request) {
   }
 
   const apiKey = process.env.GOOGLE_VISION_API_KEY;
-  if (!apiKey) return result("unavailable");
+  const counter = serviceClient();
+  if (!apiKey || !counter) return result("unavailable");
 
   // Reserve the images against the free-tier limits before calling Google.
-  const { data: granted, error: claimError } = await caller.supabase.rpc("claim_vision_scans", {
-    wanted: images.length,
-    daily_limit: DAILY_LIMIT,
-    monthly_limit: MONTHLY_LIMIT,
-  });
+  const { data: granted, error: claimError } = await counter.rpc("claim_vision_scans", { wanted: images.length });
   if (claimError) return serverError("reserving logo checks", claimError);
   if (granted !== images.length) return result("limited");
 

@@ -43,3 +43,19 @@ export async function authenticate(request: Request): Promise<Caller | Response>
 export function storageUrl(path: string) {
   return `${supabaseUrl}/storage/v1/${path}`;
 }
+
+let adminClient: SupabaseClient | null = null;
+
+/**
+ * A client acting with the Supabase secret key (service_role), which bypasses row-level security.
+ * Server-only, and used solely for things no user may do directly, such as the shared logo-check
+ * counter. Null when SUPABASE_SECRET_KEY isn't set.
+ */
+export function serviceClient(): SupabaseClient | null {
+  const secretKey = process.env.SUPABASE_SECRET_KEY;
+  if (!supabaseUrl || !secretKey) return null;
+  adminClient ??= createClient(supabaseUrl, secretKey, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+  return adminClient;
+}
