@@ -92,3 +92,34 @@ export function findSize(text: string): string | null {
 export function parseTagText(text: string, brands: string[] = KNOWN_BRANDS): TagReading {
   return { brand: findBrand(text, brands), size: findSize(text) };
 }
+
+/** A logo Google Cloud Vision found in a photo, with its confidence (0–1). */
+export type LogoMatch = { name: string; score: number };
+
+/** Logos below this confidence are ignored: Vision's weak guesses are often wrong. */
+export const MIN_LOGO_SCORE = 0.6;
+
+/**
+ * The most confident logo across all photos, named with the list's spelling when it's a known brand
+ * ("The North Face, Inc." → "The North Face"), or Vision's own name otherwise.
+ */
+export function pickLogoBrand(logos: LogoMatch[], brands: string[] = KNOWN_BRANDS): LogoMatch | null {
+  const best = logos
+    .filter((logo) => logo.score >= MIN_LOGO_SCORE && logo.name.trim())
+    .sort((a, b) => b.score - a.score)[0];
+  if (!best) return null;
+  const key = squash(best.name);
+  const known = [...brands]
+    .sort((a, b) => squash(b).length - squash(a).length)
+    .find((brand) => key === squash(brand) || (squash(brand).length >= 4 && key.startsWith(squash(brand))));
+  return { name: known ?? best.name.trim(), score: best.score };
+}
+
+/**
+ * Chooses between the logo and the tag text. A confident logo wins; otherwise a brand read from the
+ * tag text (which matched the list) is preferred over a less certain logo.
+ */
+export function chooseBrand(logo: LogoMatch | null, tagBrand: string | null): string | null {
+  if (logo && logo.score >= 0.75) return logo.name;
+  return tagBrand ?? logo?.name ?? null;
+}

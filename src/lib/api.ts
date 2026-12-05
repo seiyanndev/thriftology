@@ -223,3 +223,24 @@ function imageSize(src: string): Promise<{ width: number; height: number }> {
     image.src = src;
   });
 }
+
+export type LogoCheck = {
+  /** ok: checked (maybe nothing found) · limited: free-tier limit reached · unavailable: not set up · error: Google failed */
+  status: "ok" | "limited" | "unavailable" | "error";
+  logos: { name: string; score: number }[];
+};
+
+/**
+ * Checks up to 2 photos for brand logos with Google Cloud Vision (through the app's server, which
+ * enforces the free-tier limits). Never throws: any problem comes back as a status, so the scan
+ * dialog can carry on with tag reading alone.
+ */
+export async function detectLogos(dataUrls: string[]): Promise<LogoCheck> {
+  try {
+    const images = dataUrls.slice(0, 2).map((dataUrl) => dataUrl.slice(dataUrl.indexOf(",") + 1));
+    const { data } = await request<{ data: LogoCheck }>("/vision/logos", { method: "POST", body: JSON.stringify({ images }) });
+    return data;
+  } catch {
+    return { status: "error", logos: [] };
+  }
+}

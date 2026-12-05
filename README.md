@@ -37,8 +37,10 @@ Open [http://localhost:3000](http://localhost:3000).
 | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase publishable key (public by design) |
+| `GOOGLE_VISION_API_KEY` | Optional, **server-only**. Google Cloud API key restricted to the Cloud Vision API, for logo detection. Without it, the app uses tag reading alone |
+| `VISION_MONTHLY_LIMIT` / `VISION_DAILY_LIMIT` | Optional. Logo checks allowed across all users (defaults 900 a month, 60 a day, under Vision's free 1,000 a month) |
 
-These are inlined into the browser bundle at build time, so they must be set in Vercel's project settings before a deploy, and must never hold a secret key.
+The `NEXT_PUBLIC_` values are inlined into the browser bundle at build time, so they must be set in Vercel's project settings before a deploy, and must never hold a secret key. The others stay on the server.
 
 ## API
 
@@ -53,7 +55,9 @@ All routes need `Authorization: Bearer <Supabase access token>`. Prices are whol
 | POST | `/api/v1/items/{id}/photos/upload-url` | One-time upload link for `content_type` |
 | POST | `/api/v1/items/{id}/photos` | Record an uploaded photo by its `path` (201) |
 | DELETE | `/api/v1/items/{id}/photos/{photoId}` | Delete a photo and its file |
+| PATCH | `/api/v1/items/{id}/photos` | Reorder photos: `order` lists every photo id once (204) |
 | GET | `/api/v1/stats/summary` | Dashboard numbers; `timezone` sets when the month starts |
+| POST | `/api/v1/vision/logos` | Logo detection for 1–2 base64 JPEGs; answers a `status` (`ok`, `limited`, `unavailable`, `error`) and `logos` |
 
 Another user's item, a deleted item and a malformed id all answer 404.
 
@@ -64,6 +68,7 @@ Another user's item, a deleted item and a malformed id all answer 404.
 - **Inventory** with search, category tabs, status filters and sorting by newest, profit or price.
 - **Scan dialog**: take or upload up to 4 photos (resized to 1600 px in the browser and uploaded straight to private storage), then enter the details.
 - **Tag reading**: the scan dialog reads the text on your tag photos with [Tesseract.js](https://github.com/naptha/tesseract.js), on the device, and fills in the brand (from a list of common resale brands, in [`src/lib/tag-parse.ts`](src/lib/tag-parse.ts)) and the size, only where those fields are empty. Its English data (a few MB) downloads on first use and is cached.
+- **Logo detection**: the first two photos of a new item are also checked with [Google Cloud Vision](https://cloud.google.com/vision) logo detection, through the app's server. A confident logo match wins over the tag text. A counter in the database (`claim_vision_scans`) stops calls before Vision's free monthly 1,000 is reached, so it never costs anything; past the limit the app quietly falls back to tag reading.
 - **Photos** can be added, removed and reordered when editing an item; the first is the cover.
 - **Item menu**: edit details, mark as listed, sold or draft, or delete.
 - **Installable**: add it to your phone's home screen to open it full-screen like an app.

@@ -3,16 +3,28 @@
 import { ArrowRight, Bookmark, Camera, Check, Loader2, ScanLine, ScanText, Sparkles, Upload, X } from "lucide-react";
 import Image from "next/image";
 import { type ChangeEvent, type FormEvent, useEffect, useRef, useState } from "react";
-import { MAX_PHOTOS, preparePhotos } from "@/lib/photos";
+import { detectLogos, type LogoCheck } from "@/lib/api";
+import { MAX_PHOTOS, preparePhotos, shrinkDataUrl } from "@/lib/photos";
 import { itemCategories } from "@/lib/sample-data";
-import { readTags, type TagResult } from "@/lib/tag-reader";
+import { chooseBrand, type LogoMatch, pickLogoBrand } from "@/lib/tag-parse";
+import { readTags } from "@/lib/tag-reader";
 import type { InventoryItem, ItemDraft } from "@/lib/types";
 import { type PhotoEntry, PhotoStrip } from "./PhotoStrip";
+
+/** What the photos told us: from the logo check (Google Cloud Vision) and the tag text (on-device OCR). */
+type Findings = {
+  brand: string | null;
+  size: string | null;
+  /** Readable lines of tag text, offered as "use as brand" chips. */
+  lines: string[];
+  logo: LogoMatch | null;
+  logoStatus: LogoCheck["status"];
+};
 
 type TagReadState =
   | { status: "idle" }
   | { status: "reading"; done: number; total: number }
-  | { status: "done"; found: TagResult }
+  | { status: "done"; found: Findings }
   | { status: "failed" };
 
 const emptyForm = {
@@ -79,24 +91,43 @@ export function ScanModal({
     readRun.current = -1;
   }, []);
 
-  /** Reads the new photos' tags in the background and fills brand and size if they're still empty. */
+  /**
+   * In the background: checks the first two new photos for logos (Google Cloud Vision) while reading
+   * the tag text on the device, then fills brand and size if they're still empty.
+   */
   const startTagRead = () => {
     const dataUrls = photos.flatMap((entry) => ("dataUrl" in entry.photo ? [entry.photo.dataUrl] : []));
     if (!dataUrls.length) return;
     const run = ++readRun.current;
     const stale = () => readRun.current !== run;
     setTagRead({ status: "reading", done: 0, total: dataUrls.length });
-    readTags(dataUrls, (done, total) => !stale() && setTagRead({ status: "reading", done, total }), stale)
-      .then((found) => {
-        if (stale()) return;
-        setTagRead({ status: "done", found });
-        setForm((current) => ({
-          ...current,
-          brand: current.brand.trim() || !found.brand ? current.brand : found.brand,
-          size: current.size.trim() || !found.size ? current.size : found.size,
-        }));
-      })
-      .catch(() => !stale() && setTagRead({ status: "failed" }));
+
+    const logoCheck: Promise<LogoCheck> = Promise.all(dataUrls.slice(0, 2).map((dataUrl) => shrinkDataUrl(dataUrl)))
+      .then(detectLogos)
+      .catch(() => ({ status: "error", logos: [] }));
+    const tagText = readTags(dataUrls, (done, total) => !stale() && setTagRead({ status: "reading", done, total }), stale).catch(() => null);
+
+    Promise.all([tagText, logoCheck]).then(([tags, logos]) => {
+      if (stale()) return;
+      if (!tags && logos.status !== "ok") {
+        setTagRead({ status: "failed" });
+        return;
+      }
+      const logo = pickLogoBrand(logos.logos);
+      const found: Findings = {
+        brand: chooseBrand(logo, tags?.brand ?? null),
+        size: tags?.size ?? null,
+        lines: tags?.lines ?? [],
+        logo,
+        logoStatus: logos.status,
+      };
+      setTagRead({ status: "done", found });
+      setForm((current) => ({
+        ...current,
+        brand: current.brand.trim() || !found.brand ? current.brand : found.brand,
+        size: current.size.trim() || !found.size ? current.size : found.size,
+      }));
+    });
   };
 
   const updateField = (field: keyof typeof emptyForm) => (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
@@ -253,25 +284,32 @@ function RecognitionNote({
     return (
       <div className="recognition-note" role="status">
         <Loader2 size={16} className="spin" />
-        <span>Reading your tags… photo {current} of {tagRead.total}. You can start typing meanwhile.</span>
+        <span>Checking logos and reading your tags… photo {current} of {tagRead.total}. You can start typing meanwhile.</span>
       </div>
     );
   }
   if (tagRead.status === "done") {
-    const { brand, size, lines } = tagRead.found;
-    const found = [brand && <>brand <strong>{brand}</strong></>, size && <>size <strong>{size}</strong></>].filter(Boolean);
+    const { brand, size, lines, logo, logoStatus } = tagRead.found;
+    const brandFromLogo = Boolean(brand && logo && brand === logo.name);
+    const found = [
+      brand && <>brand <strong>{brand}</strong>{brandFromLogo && logo ? ` (logo, ${Math.round(logo.score * 100)}% sure)` : " (tag)"}</>,
+      size && <>size <strong>{size}</strong></>,
+    ].filter(Boolean);
     return (
       <div className="recognition-note recognition-note-stacked" role="status">
         <div className="recognition-note-line">
           <ScanText size={16} />
           <span>
             {found.length
-              ? <>Read from your tags: {found.map((part, index) => <span key={index}>{index > 0 && " · "}{part}</span>)}. Check before saving.</>
+              ? <>Found: {found.map((part, index) => <span key={index}>{index > 0 && " · "}{part}</span>)}. Check before saving.</>
               : lines.length
-                ? "Found text, but no brand or size it recognises."
-                : "Couldn't find any text on the photos. Fill the frame with the tag, in good light."}
+                ? "No logo recognised, and the tag text has no brand or size it knows."
+                : "No logo or tag text found. Fill the frame with the logo or tag, in good light."}
           </span>
         </div>
+        {logoStatus === "limited" && (
+          <small className="recognition-note-aside">Logo check paused: this month&apos;s or today&apos;s free limit is used up. Tag reading still works.</small>
+        )}
         {lines.length > 0 && (
           <div className="tag-text">
             <small>Text on your tags · tap to use as the brand</small>

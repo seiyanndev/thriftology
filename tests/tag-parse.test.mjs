@@ -59,3 +59,29 @@ test("reads a line that is only a size", () => {
 test("doesn't mistake ordinary words for sizes", () => {
   assert.equal(findSize("MADE IN USA\nMACHINE WASH\nSMALL BATCH"), null);
 });
+
+test("picks the most confident logo and uses the list's spelling", async () => {
+  const { pickLogoBrand } = await import("../src/lib/tag-parse.ts");
+  assert.deepEqual(pickLogoBrand([{ name: "Nike", score: 0.62 }, { name: "The North Face, Inc.", score: 0.91 }]), { name: "The North Face", score: 0.91 });
+  assert.deepEqual(pickLogoBrand([{ name: "levi's", score: 0.8 }]), { name: "Levi's", score: 0.8 });
+});
+
+test("keeps Vision's name for brands that aren't on the list", async () => {
+  const { pickLogoBrand } = await import("../src/lib/tag-parse.ts");
+  assert.deepEqual(pickLogoBrand([{ name: "Kith ", score: 0.88 }]), { name: "Kith", score: 0.88 });
+});
+
+test("ignores weak logo guesses", async () => {
+  const { pickLogoBrand } = await import("../src/lib/tag-parse.ts");
+  assert.equal(pickLogoBrand([{ name: "Adidas", score: 0.4 }]), null);
+  assert.equal(pickLogoBrand([]), null);
+});
+
+test("a confident logo beats the tag text; otherwise the tag text wins", async () => {
+  const { chooseBrand } = await import("../src/lib/tag-parse.ts");
+  assert.equal(chooseBrand({ name: "Nike", score: 0.9 }, "Adidas"), "Nike");
+  assert.equal(chooseBrand({ name: "Nike", score: 0.65 }, "Adidas"), "Adidas");
+  assert.equal(chooseBrand({ name: "Nike", score: 0.65 }, null), "Nike");
+  assert.equal(chooseBrand(null, "Uniqlo"), "Uniqlo");
+  assert.equal(chooseBrand(null, null), null);
+});

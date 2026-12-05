@@ -45,3 +45,22 @@ export async function preparePhotos(files: File[], slots: number): Promise<strin
     throw new Error("One of those photos could not be opened. Please try another image.");
   }
 }
+
+/** A smaller JPEG copy of a photo, for sending to logo detection (1024 px is plenty for logos). */
+export function shrinkDataUrl(dataUrl: string, maxEdge = 1024): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const image = new window.Image();
+    image.onload = () => {
+      const scale = Math.min(1, maxEdge / Math.max(image.naturalWidth, image.naturalHeight));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(image.naturalWidth * scale);
+      canvas.height = Math.round(image.naturalHeight * scale);
+      const context = canvas.getContext("2d");
+      if (!context) return resolve(dataUrl);
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      resolve(canvas.toDataURL("image/jpeg", 0.85));
+    };
+    image.onerror = () => reject(new Error("Could not read the photo."));
+    image.src = dataUrl;
+  });
+}

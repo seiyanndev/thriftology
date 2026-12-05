@@ -2442,3 +2442,9 @@ p {
   border-color: #87a98a;
   background: #f1f7ef;
 }
+
+.recognition-note-aside {
+  padding-left: 24px;
+  color: #9a7a4f;
+  font-size: 8px;
+}
