@@ -72,21 +72,27 @@ function ItemMenu({ item, actions }: { item: InventoryItem; actions: ItemActions
 }
 
 export function InventoryCard({ item, actions }: { item: InventoryItem; actions: ItemActions }) {
-  const profit = item.askingPrice - item.boughtPrice;
+  const price = item.soldPrice ?? item.askingPrice;
+  const profit = price - item.boughtPrice;
+  const details = [item.category, item.size, item.color].filter(Boolean);
   return (
     <article className="product-card">
       <div className="product-photo-wrap">
-        <ProductImage src={item.image} className="product-photo" />
+        <ProductImage src={item.photos[0]?.url} className="product-photo" />
         <StatusPill status={item.status} />
       </div>
       <ItemMenu item={item} actions={actions} />
       <div className="product-info">
         <div className="product-brand">{item.brand}</div>
         <h3>{item.name}</h3>
-        <div className="product-meta">{item.category}<span>·</span>{item.size}<span>·</span>{item.color}</div>
+        <div className="product-meta">
+          {details.map((detail, index) => (
+            <span key={index} className="product-meta-part">{index > 0 && <span>·</span>}{detail}</span>
+          ))}
+        </div>
         <div className="product-prices">
-          <div><small>{item.status === "Sold" ? "SOLD FOR" : "ASKING"}</small><strong>{peso(item.askingPrice)}</strong></div>
-          <div className="product-profit"><small>{item.status === "Sold" ? "PROFIT" : "EST. PROFIT"}</small><strong>+{peso(profit)}</strong></div>
+          <div><small>{item.status === "Sold" ? "SOLD FOR" : "ASKING"}</small><strong>{peso(price)}</strong></div>
+          <div className="product-profit"><small>{item.status === "Sold" ? "PROFIT" : "EST. PROFIT"}</small><strong>{profit >= 0 ? "+" : ""}{peso(profit)}</strong></div>
         </div>
       </div>
     </article>

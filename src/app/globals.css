@@ -1273,10 +1273,162 @@ p {
   color: #719376;
 }
 
-.footer-reset {
-  margin-left: 10px;
-  padding: 0;
-  font-size: inherit;
+/* Item cards: placeholder for items without a photo, and the category · size · color line. */
+.product-image-empty {
+  display: grid;
+  place-items: center;
+  color: #a9b3a8;
+}
+
+.product-meta-part {
+  display: inline-flex;
+  gap: 5px;
+}
+
+/* Sign-in, loading and setup screens. */
+.auth-screen {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  padding: 24px 16px;
+  background: var(--page);
+}
+
+.auth-card {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  width: min(380px, 100%);
+  padding: 34px 28px 28px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow: 0 12px 40px #1d33200d;
+  text-align: center;
+}
+
+.auth-card h1 {
+  margin: 4px 0 0;
+  color: var(--ink);
+  font-size: 22px;
+  letter-spacing: -0.4px;
+  line-height: 1.2;
+}
+
+.auth-card p {
+  margin: 0;
+  color: #6f786f;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.auth-card code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: #f0f2ef;
+  font-size: 11px;
+}
+
+.auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.auth-brand-name {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+}
+
+.google-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 42px;
+  margin-top: 6px;
+  border: 1px solid #dadfd8;
+  border-radius: 9px;
+  color: #2b322b;
+  background: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.google-button:hover:not(:disabled) {
+  border-color: #bfc9bd;
+  background: #fafcf9;
+}
+
+.google-button:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.auth-note {
+  color: #9aa29a;
+  font-size: 10px;
+}
+
+.auth-loading {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
+  }
+}
+
+/* Sidebar sign-out button, beside the profile. */
+.profile-sign-out {
+  width: 30px;
+  height: 30px;
+  margin-left: auto;
+  color: var(--sidebar-muted);
+}
+
+.profile-sign-out:hover {
+  color: #fff;
+}
+
+/* A refresh failed but the last loaded data is still shown. */
+.sync-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  margin-bottom: 14px;
+  border: 1px solid #f0d8cf;
+  border-radius: 9px;
+  color: #8a4b38;
+  background: #fdf3ef;
+  font-size: 11px;
+}
+
+.sync-banner .text-button {
+  margin-left: auto;
+}
+
+.toast-error {
+  border-color: #f0d1c7;
+  color: #8a3f2c;
 }
 
 .title-count {
@@ -2095,4 +2247,9 @@ p {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+.auth-note a {
+  color: var(--green);
+  text-decoration: underline;
 }

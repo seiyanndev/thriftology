@@ -1,17 +1,16 @@
-import { ArrowUpRight, type LucideIcon } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 
 export function MetricCard({
   label,
   value,
-  change,
-  changeLabel,
+  note,
   icon: Icon,
   tone,
 }: {
   label: string;
   value: string;
-  change: string;
-  changeLabel: string;
+  /** A short line of context under the value. */
+  note: string;
   icon: LucideIcon;
   tone: string;
 }) {
@@ -23,8 +22,7 @@ export function MetricCard({
       </div>
       <strong className="metric-value">{value}</strong>
       <div className="metric-foot">
-        <span className="metric-change"><ArrowUpRight size={14} />{change}</span>
-        <span>{changeLabel}</span>
+        <span>{note}</span>
       </div>
     </article>
   );

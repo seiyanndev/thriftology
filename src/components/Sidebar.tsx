@@ -7,12 +7,13 @@ import {
   CircleHelp,
   Heart,
   LayoutDashboard,
+  LogOut,
   Shirt,
   Sparkles,
   X,
   type LucideIcon,
 } from "lucide-react";
-import type { NavKey } from "@/lib/types";
+import type { AppUser, InventoryItem, NavKey } from "@/lib/types";
 
 const navigation: { label: string; icon: LucideIcon; key: NavKey }[] = [
   { label: "Dashboard", icon: LayoutDashboard, key: "dashboard" },
@@ -21,19 +22,36 @@ const navigation: { label: string; icon: LucideIcon; key: NavKey }[] = [
   { label: "Wishlist", icon: Heart, key: "wishlist" },
 ];
 
+function initials(name: string): string {
+  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]?.toUpperCase()).join("") || "?";
+}
+
+/** Average of asking price ÷ purchase price, for items with a purchase price. */
+function averageMarkup(items: InventoryItem[]): number | null {
+  const priced = items.filter((item) => item.boughtPrice > 0);
+  if (!priced.length) return null;
+  return priced.reduce((sum, item) => sum + (item.soldPrice ?? item.askingPrice) / item.boughtPrice, 0) / priced.length;
+}
+
 export function Sidebar({
   activeNav,
   onNavigate,
-  inventoryCount,
+  inventory,
+  user,
+  onSignOut,
   mobileOpen,
   onClose,
 }: {
   activeNav: NavKey;
   onNavigate: (key: NavKey) => void;
-  inventoryCount: number;
+  inventory: InventoryItem[];
+  user: AppUser;
+  onSignOut: () => void;
   mobileOpen: boolean;
   onClose: () => void;
 }) {
+  const markup = averageMarkup(inventory);
+
   return (
     <>
       {mobileOpen && <button className="sidebar-backdrop" onClick={onClose} aria-label="Close menu" />}
@@ -50,9 +68,9 @@ export function Sidebar({
         </div>
 
         <div className="workspace-switcher">
-          <div className="workspace-avatar">S</div>
+          <div className="workspace-avatar">{initials(user.firstName)}</div>
           <span className="workspace-copy">
-            <strong>Second Story</strong>
+            <strong>{user.firstName}&apos;s inventory</strong>
             <small>Personal workspace</small>
           </span>
         </div>
@@ -70,15 +88,19 @@ export function Sidebar({
             >
               <Icon size={18} strokeWidth={1.8} />
               <span>{label}</span>
-              {key === "inventory" && <span className="nav-count">{inventoryCount}</span>}
+              {key === "inventory" && <span className="nav-count">{inventory.length}</span>}
             </button>
           ))}
         </nav>
 
         <div className="sidebar-tip">
           <div className="tip-icon"><Sparkles size={16} /></div>
-          <strong>Good eye, Alex.</strong>
-          <p>Your finds are averaging 3.2× their cost this month.</p>
+          <strong>{markup === null ? `Welcome, ${user.firstName}.` : `Good eye, ${user.firstName}.`}</strong>
+          <p>
+            {markup === null
+              ? "Scan your first find to start tracking what it's worth."
+              : `Your finds are priced at ${markup.toFixed(1)}× what you paid, on average.`}
+          </p>
           <button onClick={() => onNavigate("insights")}>
             View your insights <ArrowRight size={14} />
           </button>
@@ -89,11 +111,14 @@ export function Sidebar({
             <CircleHelp size={18} strokeWidth={1.8} /><span>Help & support</span>
           </button>
           <div className="profile-button">
-            <div className="profile-photo">AM</div>
+            <div className="profile-photo">{initials(user.name)}</div>
             <span className="workspace-copy">
-              <strong>Alex Morgan</strong>
-              <small>Pro seller</small>
+              <strong>{user.name}</strong>
+              <small>{user.email}</small>
             </span>
+            <button className="icon-button profile-sign-out" onClick={onSignOut} aria-label="Sign out" title="Sign out">
+              <LogOut size={16} />
+            </button>
           </div>
         </div>
       </aside>
